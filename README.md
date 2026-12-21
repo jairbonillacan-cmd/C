@@ -7,10 +7,11 @@ Aplicación web diseñada desde cero para **hispanohablantes que parten de nivel
 ## Estado del Proyecto
 
 - [x] **Fase 0:** Inicialización del repositorio y estructura de trazabilidad (`/docs`).
-- [ ] **Fase 1:** Investigación neurocientífica y lingüística (`docs/01-research.md`) + PRD (`docs/02-PRD.md`).
+- [x] **Fase 1:** Investigación neurocientífica y lingüística ([`docs/01-research.md`](./docs/01-research.md)) + PRD ([`docs/02-PRD.md`](./docs/02-PRD.md)).
 - [ ] **Fase 2:** Investigación tecnológica, ADRs (`docs/adr/`) y plan del MVP (`docs/03-mvp-plan.md`).
 - [ ] **Fase 3:** Implementación, currículo semilla y verificación integral del MVP.
 
 ## Documentación
 
-Toda la evidencia, decisiones de producto y registros de arquitectura (ADRs) vivirán en [`/docs`](./docs).
+- [01 — Investigación Neurocientífica, Fonológica y Lingüística](./docs/01-research.md)
+- [02 — Product Requirements Document (PRD)](./docs/02-PRD.md)
