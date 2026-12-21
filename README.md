@@ -1,17 +1,79 @@
 # C — Aprendizaje de Chino Mandarín Basado en Evidencia Neurocientífica
 
-Aplicación web diseñada desde cero para **hispanohablantes que parten de nivel 0 absoluto**, construida a partir de principios verificados de neurociencia cognitiva, fonología del mandarín y adquisición de segundas lenguas.
+Aplicación web minimalista, **offline-first** y diseñada desde cero para **hispanohablantes que parten de nivel 0 absoluto**, construida a partir de principios verificados de neurociencia cognitiva, fonología del mandarín y adquisición de segundas lenguas.
 
-> **Filosofía:** Sin gamificación superficial (sin rachas artificiales, vidas ni traducciones aisladas pasivas). Cada decisión de diseño y arquitectura responde a un mecanismo cognitivo o neurológico documentado.
+> **Filosofía:** Cero gamificación manipuladora (sin rachas punitivas, vidas, puntos XP ni traducciones pasivas aisladas español ↔ pinyin). Cada módulo responde a un mecanismo cognitivo o neurológico documentado en [`docs/01-research.md`](./docs/01-research.md).
 
-## Estado del Proyecto
+---
 
-- [x] **Fase 0:** Inicialización del repositorio y estructura de trazabilidad (`/docs`).
-- [x] **Fase 1:** Investigación neurocientífica y lingüística ([`docs/01-research.md`](./docs/01-research.md)) + PRD ([`docs/02-PRD.md`](./docs/02-PRD.md)).
-- [x] **Fase 2:** Investigación tecnológica, ADRs ([`docs/adr/`](./docs/adr)) y plan del MVP ([`docs/03-mvp-plan.md`](./docs/03-mvp-plan.md)).
-- [ ] **Fase 3:** Implementación, currículo semilla y verificación integral del MVP.
+## Módulos del MVP (Protocolo Diario)
 
-## Documentación
+1. **Onboarding Nivel 0 (< 2 min):** Prueba rápida de audio y los 5 tonos de referencia (`T1–T4` + neutro) con contornos visuales y notas específicas para hispanohablantes.
+2. **Laboratorio de Tonos (HVPT + Contorno + *Tone Sandhi*):**
+   - Entrenamiento adaptativo sobre los **20 pares tonales (`4 × 5`)** y reglas explícitas de *tone sandhi* (`T3+T3`, `不`, `一`) + medio tono 3 `[21]`.
+   - Rotación de 4 perfiles de hablantes (2 mujeres + 2 hombres), modo **"Solo contorno $F_0$ puro"**, visualización de curva Chao `1–5` en `<canvas>`, modo *shadowing*, mapa de calor `4 × 5`, guía fonológica para hispanohablantes (aspiración VOT, `zh/ch/sh` vs. `j/q/x`, `ü`) y **rastreador de pitch por micrófono 100% local (*opt-in*)** con `AudioWorklet` + `pitchy`.
+3. **Descomposición de Caracteres (*Chunking* VWFA):**
+   - **18 componentes productivos base** → **32 palabras y caracteres derivados** (intersección HSK 3.0 Nivel 1 ∩ frecuencia oral) con roles explícitos (`semántico`, `fonético`, `estructural`).
+   - **Micro-trazado guiado opcional** con `hanzi-writer` funcionando **100% offline** (136 JSONs locales en `public/hanzi-data/`).
+   - ***Progressive Fading* automático del pinyin** por ítem (`Nivel 0 Completo → Nivel 1 Solo pista tonal → Nivel 2 Hanzi puro`).
+4. **SRS Multimodal (`ts-fsrs` FSRS-6):**
+   - Tarjetas activas (`Audio-first`, `Hanzi con fading`, `Oración con hueco / Cloze`, `Contraste de Sandhi`) con **intercalado inteligente** (separación de hermanos y diversidad de clúster/modalidad) y atajos de teclado (`1–4`, `Espacio/Enter`, `R`).
+5. **Input Comprensible Contextual (5 Microdiálogos):**
+   - 5 conversaciones reales de supervivencia construidas con el vocabulario semilla, modo *shadowing* y **extracción directa de *chunks* al SRS** mediante inspector modal.
+6. **Modo Consolidación Nocturna (5 min máx.):**
+   - Interfaz oscura cálida de baja carga cognitiva, **cero ítems nuevos**, solo reactivación tranquila *audio-first* de trazas vistas durante el día antes del sueño SWS.
+7. **Métricas Reales y Portabilidad Local-First:**
+   - Precisión por par tonal, confusión `T2 ↔ T3`, **% de independencia del pinyin**, calibración de retención FSRS-6 vs. objetivo, efectividad nocturna D+1, selector de temas `devand-ui` y **exportar / importar copias JSON validadas con Zod**.
+
+---
+
+## Instalación y Uso Local
+
+### Requisitos
+- **Node.js `>= 24.0.0`** (requerido por `ts-fsrs@6.x`) y `npm`.
+- Acceso autenticado a GitHub para instalar la dependencia de diseño [`jairbonillacan-cmd/devand-ui`](https://github.com/jairbonillacan-cmd/devand-ui).
+
+### Comandos principales
+
+```bash
+# 1. Instalar dependencias (incluye devand-ui, ts-fsrs, dexie, hanzi-writer, pitchy)
+npm install
+
+# 2. Sincronizar los datos de trazos offline desde hanzi-writer-data a public/hanzi-data/
+npm run sync:hanzi
+
+# 3. Iniciar servidor de desarrollo
+npm run dev
+```
+
+### Verificación, pruebas y compilación
+
+```bash
+# Validación estricta de tipos TypeScript
+npm run typecheck
+
+# Suite de tests unitarios e integración (Vitest + fake-indexeddb + Testing Library)
+npm test
+
+# Build de producción (PWA + Cloudflare Workers Static Assets en dist/)
+npm run build
+```
+
+### Pipeline opcional de audio neural pregenerado (Kokoro-82M Apache 2.0)
+La aplicación cuenta con una cadena de audio resiliente de 3 niveles (`Clips pregenerados → Web Speech API multivoz zh-CN → Sintetizador Web Audio F0`). Para pregenerar clips neurales estáticos de los 4 hablantes en `public/audio/`:
+
+```bash
+pip install kokoro-onnx soundfile
+# Colocar kokoro-v1.0.onnx y voices-v1.0.bin (Apache 2.0) en scripts/audio/models/
+python scripts/audio/generate-audio.py
+```
+
+### Despliegue (Cloudflare Workers con Static Assets)
+El repositorio incluye [`wrangler.jsonc`](./wrangler.jsonc) configurado para servir `dist/` como SPA estática desde Cloudflare Workers (`npx wrangler deploy` tras `npm run build`).
+
+---
+
+## Documentación y Trazabilidad (`/docs`)
 
 - [01 — Investigación Neurocientífica, Fonológica y Lingüística](./docs/01-research.md)
 - [02 — Product Requirements Document (PRD)](./docs/02-PRD.md)
@@ -22,3 +84,4 @@ Aplicación web diseñada desde cero para **hispanohablantes que parten de nivel
   - [ADR-003: Audio multivoz HVPT y análisis de pitch ($F_0$) en tiempo real](./docs/adr/003-audio-and-pitch.md)
   - [ADR-004: Fuentes lingüísticas, datos de mandarín, trazos y *tone sandhi*](./docs/adr/004-mandarin-data-pipeline.md)
   - [ADR-005: Persistencia local-first (IndexedDB/Dexie) y evolución a sync](./docs/adr/005-persistence-and-sync.md)
+- [ATTRIBUTION.md](./ATTRIBUTION.md) — Licencias y atribuciones de recursos abiertos.

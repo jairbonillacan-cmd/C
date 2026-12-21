@@ -1,0 +1,376 @@
+import { useRef, useState } from "react";
+import { closeModal, openModal, type ColorScheme, type ThemeId } from "devand-ui";
+import type { UserSettings } from "../../data/schemas";
+import type { LearningMetricsSnapshot } from "../../domain/metrics/learningMetrics";
+import { useAccessibleDialogRef } from "../../hooks/useDevandUI";
+
+interface MetricsViewProps {
+  metrics: LearningMetricsSnapshot;
+  settings: UserSettings;
+  onUpdateSettings: (patch: Partial<UserSettings>) => Promise<void>;
+  onExportBackup: () => string;
+  onImportBackup: (raw: string) => Promise<{ ok: true } | { ok: false; errorEs: string }>;
+  onResetProgress: () => Promise<void>;
+  onNotify: (msg: string, variant?: "success" | "error" | "info") => void;
+}
+
+const CURATED_THEMES: Array<{ id: ThemeId; label: string }> = [
+  { id: "obsidian", label: "Obsidian" },
+  { id: "slate", label: "Slate" },
+  { id: "cobalt", label: "Cobalt" },
+  { id: "emerald", label: "Emerald" },
+  { id: "mocha", label: "Mocha" },
+];
+
+export function MetricsView({
+  metrics,
+  settings,
+  onUpdateSettings,
+  onExportBackup,
+  onImportBackup,
+  onResetProgress,
+  onNotify,
+}: MetricsViewProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const resetDialogRef = useRef<HTMLDialogElement | null>(null);
+  useAccessibleDialogRef(resetDialogRef);
+  const [importError, setImportError] = useState<string | null>(null);
+
+  const handleDownloadBackup = () => {
+    const json = onExportBackup();
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `c-mandarin-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    onNotify("Copia de seguridad JSON exportada localmente.", "success");
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setImportError(null);
+    const text = await file.text();
+    const res = await onImportBackup(text);
+    if (!res.ok) {
+      setImportError(res.errorEs);
+      onNotify(res.errorEs, "error");
+    } else {
+      onNotify("Progreso restaurado y validado correctamente.", "success");
+    }
+  };
+
+  const handleConfirmReset = async () => {
+    await onResetProgress();
+    if (resetDialogRef.current) {
+      void closeModal(resetDialogRef.current);
+    }
+    onNotify("Progreso reiniciado al estado inicial Nivel 0.", "info");
+  };
+
+  const pi = metrics.pinyinIndependence;
+  const srs = metrics.srsRetention;
+  const tone = metrics.toneSummary;
+  const night = metrics.nightEffectiveness;
+
+  const pctL0 = pi.totalActiveItems > 0 ? (pi.level0FullCount / pi.totalActiveItems) * 100 : 100;
+  const pctL1 = pi.totalActiveItems > 0 ? (pi.level1ToneOnlyCount / pi.totalActiveItems) * 100 : 0;
+  const pctL2 = pi.totalActiveItems > 0 ? (pi.level2PureHanziCount / pi.totalActiveItems) * 100 : 0;
+
+  return (
+    <section className="simple-container direction-column gap-24">
+      <div>
+        <span className="label-medium primary-text">EVALUACIÓN REAL · CERO MÉTRICAS DE VANIDAD</span>
+        <h1 className="headline-medium">Métricas de Aprendizaje y Configuración</h1>
+        <p className="body-medium on-surface-variant-text">
+          Medimos discriminación tonal real, independencia del pinyin y estabilidad de memoria (DSR),
+          nunca rachas artificiales ni puntos XP.
+        </p>
+      </div>
+
+      {/* KPIs principales */}
+      <div className="c-grid-4">
+        <div className="content-box border-hairline padding-16 gap-4">
+          <span className="label-small on-surface-variant-text">PRECISIÓN TONAL HVPT</span>
+          <strong className="display-small tabular-nums">
+            {tone.overallAccuracy !== null ? `${Math.round(tone.overallAccuracy * 100)}%` : "—"}
+          </strong>
+          <span className="body-small on-surface-variant-text">
+            {tone.totalTrials} ensayos · Confusión T2↔T3:{" "}
+            {tone.t2t3ConfusionRate !== null ? `${Math.round(tone.t2t3ConfusionRate * 100)}%` : "—"}
+          </span>
+        </div>
+
+        <div className="content-box border-hairline padding-16 gap-4">
+          <span className="label-small on-surface-variant-text">INDEPENDENCIA DEL PINYIN</span>
+          <strong className="display-small tabular-nums">{pi.independentPercent}%</strong>
+          <span className="body-small on-surface-variant-text">
+            {pi.pureHanziPercent}% en Hanzi puro ({pi.level2PureHanziCount}/{pi.totalActiveItems})
+          </span>
+        </div>
+
+        <div className="content-box border-hairline padding-16 gap-4">
+          <span className="label-small on-surface-variant-text">RETENCIÓN REAL VS. OBJETIVO</span>
+          <strong className="display-small tabular-nums">
+            {srs.observedRetentionRate !== null
+              ? `${Math.round(srs.observedRetentionRate * 100)}%`
+              : "—"}
+          </strong>
+          <span className="body-small on-surface-variant-text">
+            Meta FSRS-6: {Math.round(srs.targetRetentionRate * 100)}% · Estabilidad mediana:{" "}
+            {srs.medianStabilityDays !== null ? `${srs.medianStabilityDays.toFixed(1)} d` : "—"}
+          </span>
+        </div>
+
+        <div className="content-box border-hairline padding-16 gap-4">
+          <span className="label-small on-surface-variant-text">CONSOLIDACIÓN NOCTURNA (D+1)</span>
+          <strong className="display-small tabular-nums">
+            {night.nextDayRecallWithNight !== null
+              ? `${Math.round(night.nextDayRecallWithNight * 100)}%`
+              : `${night.nightReviewsCount} rep.`}
+          </strong>
+          <span className="body-small on-surface-variant-text">
+            Sin sesión nocturna:{" "}
+            {night.nextDayRecallWithoutNight !== null
+              ? `${Math.round(night.nextDayRecallWithoutNight * 100)}%`
+              : "recopilando datos"}
+          </span>
+        </div>
+      </div>
+
+      {/* Desglose de Independencia del Pinyin y Confusiones Tonales */}
+      <div className="c-grid-2">
+        <article className="content-box border-hairline padding-24 gap-16">
+          <h2 className="title-large">Progreso de Progressive Fading</h2>
+          <p className="body-small on-surface-variant-text" style={{ margin: 0 }}>
+            Muestra cómo tu cerebro suelta la muleta alfabética conforme aumenta la estabilidad en FSRS-6.
+          </p>
+
+          <div
+            className="c-stacked-bar"
+            role="img"
+            aria-label={`Nivel 0: ${pi.level0FullCount}, Nivel 1: ${pi.level1ToneOnlyCount}, Nivel 2 Hanzi puro: ${pi.level2PureHanziCount}`}
+          >
+            <div className="c-stacked-seg--l0" style={{ inlineSize: `${pctL0}%` }} />
+            <div className="c-stacked-seg--l1" style={{ inlineSize: `${pctL1}%` }} />
+            <div className="c-stacked-seg--l2" style={{ inlineSize: `${pctL2}%` }} />
+          </div>
+
+          <ul style={{ margin: 0, paddingInlineStart: 18 }} className="body-small simple-container direction-column gap-4">
+            <li>
+              <strong>Nivel 0 (Pinyin completo):</strong> {pi.level0FullCount} ítems
+            </li>
+            <li style={{ color: "var(--c-tone-3)" }}>
+              <strong>Nivel 1 (Solo pista tonal, sin letras latinas):</strong> {pi.level1ToneOnlyCount} ítems
+            </li>
+            <li style={{ color: "var(--c-tone-2)" }}>
+              <strong>Nivel 2 (Hanzi puro):</strong> {pi.level2PureHanziCount} ítems
+            </li>
+          </ul>
+
+          <div className="body-small on-surface-variant-text">
+            Chunks de diálogo estabilizados (S ≥ 7 d): <strong>{metrics.stabilizedChunksCount}</strong> ·
+            Componentes consolidados: <strong>{metrics.consolidatedComponentsCount}</strong>
+          </div>
+        </article>
+
+        <article className="content-box border-hairline padding-24 gap-16">
+          <h2 className="title-large">Confusiones tonales más frecuentes</h2>
+          {tone.topConfusions.length === 0 ? (
+            <p className="body-medium on-surface-variant-text">
+              Aún no se registran confusiones. Practica 10 ensayos en el Laboratorio de Tonos para
+              detectar tus pares prioritarios.
+            </p>
+          ) : (
+            <table className="c-heatmap-table">
+              <caption className="visually-hidden">Pares tonales confundidos con mayor frecuencia</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Par real</th>
+                  <th scope="col">Elegido</th>
+                  <th scope="col">Veces</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tone.topConfusions.map((c) => (
+                  <tr key={`${c.expected}-${c.chosen}`}>
+                    <td className="c-heat-cell">{c.expected}</td>
+                    <td className="c-heat-cell c-heat-cell--weak">{c.chosen}</td>
+                    <td className="c-heat-cell tabular-nums">{c.count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </article>
+      </div>
+
+      {/* Configuración visual devand-ui, FSRS y Backup JSON */}
+      <div className="c-grid-2">
+        <article className="content-box border-hairline padding-24 gap-16">
+          <h2 className="title-large">Apariencia (devand-ui) y FSRS-6</h2>
+
+          <div className="simple-container direction-column gap-8">
+            <span className="label-medium">Paleta de color</span>
+            <div className="simple-container gap-8 flex-wrap">
+              {CURATED_THEMES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={
+                    settings.themeId === t.id
+                      ? "style-7 primary-container on-primary-container-text rounded"
+                      : "style-6 rounded"
+                  }
+                  onClick={() => void onUpdateSettings({ themeId: t.id })}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="simple-container direction-column gap-8">
+            <span className="label-medium">Esquema de luz</span>
+            <div className="simple-container gap-8 flex-wrap">
+              {(
+                [
+                  { id: "system", label: "Sistema" },
+                  { id: "light", label: "Claro" },
+                  { id: "dark", label: "Oscuro" },
+                ] as Array<{ id: ColorScheme; label: string }>
+              ).map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={
+                    settings.colorScheme === s.id
+                      ? "style-7 primary-container on-primary-container-text rounded"
+                      : "style-6 rounded"
+                  }
+                  onClick={() => void onUpdateSettings({ colorScheme: s.id })}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="simple-container direction-column gap-8">
+            <label htmlFor="desired-retention-range" className="label-medium">
+              Retención objetivo FSRS-6:{" "}
+              <strong className="tabular-nums">{Math.round(settings.desiredRetention * 100)}%</strong>
+            </label>
+            <input
+              id="desired-retention-range"
+              type="range"
+              min={80}
+              max={95}
+              step={1}
+              value={Math.round(settings.desiredRetention * 100)}
+              onChange={(e) =>
+                void onUpdateSettings({ desiredRetention: Number(e.target.value) / 100 })
+              }
+            />
+            <span className="body-small on-surface-variant-text">
+              90% ofrece el mejor equilibrio entre retención sólida y carga diaria baja.
+            </span>
+          </div>
+        </article>
+
+        <article className="content-box border-hairline padding-24 gap-16">
+          <h2 className="title-large">Privacidad local y portabilidad de datos</h2>
+          <p className="body-small on-surface-variant-text" style={{ margin: 0 }}>
+            Todo tu progreso vive en tu dispositivo (IndexedDB). No usamos servidores ni cuentas en
+            el MVP; puedes exportar o restaurar tu historial en cualquier momento con validación
+            estricta de esquema.
+          </p>
+
+          <div className="simple-container gap-8 flex-wrap">
+            <button
+              type="button"
+              className="style-7 primary-container on-primary-container-text rounded"
+              onClick={handleDownloadBackup}
+            >
+              Exportar copia JSON
+            </button>
+            <button
+              type="button"
+              className="style-6 rounded"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              Importar copia JSON
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="visually-hidden"
+              aria-label="Seleccionar archivo JSON de copia de seguridad"
+              onChange={(e) => void handleFileChange(e)}
+            />
+          </div>
+
+          {importError && (
+            <p className="body-small" role="alert" style={{ color: "var(--c-tone-4)", margin: 0 }}>
+              {importError}
+            </p>
+          )}
+
+          <div className="top-margin-8">
+            <button
+              type="button"
+              className="style-6 rounded"
+              style={{ color: "var(--c-tone-4)" }}
+              onClick={(e) => {
+                if (resetDialogRef.current) {
+                  openModal(resetDialogRef.current, { originEl: e.currentTarget, variant: "danger-pop" });
+                }
+              }}
+            >
+              Reiniciar todo el progreso local…
+            </button>
+          </div>
+        </article>
+      </div>
+
+      {/* Confirmación destructiva nativa con foco en la acción segura (Modern Web Guidance) */}
+      <dialog
+        ref={resetDialogRef}
+        className="du-dialog du-dialog--stage"
+        aria-labelledby="reset-dialog-title"
+        {...({ closedby: "closerequest" } as Record<string, string>)}
+      >
+        <div className="c-modal-card simple-container direction-column gap-16">
+          <h1 id="reset-dialog-title" className="title-large">
+            ¿Reiniciar todo tu progreso local?
+          </h1>
+          <p className="body-medium on-surface-variant-text" style={{ margin: 0 }}>
+            Se borrarán tus ensayos tonales, historial FSRS-6 y chunks extraídos de este navegador.
+            Exporta primero una copia JSON si quieres conservarlos.
+          </p>
+          <div className="simple-container justify-right gap-8 flex-wrap">
+            <button
+              type="button"
+              className="style-6 rounded"
+              autoFocus
+              onClick={() => resetDialogRef.current && void closeModal(resetDialogRef.current)}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="style-7 error rounded"
+              onClick={() => void handleConfirmReset()}
+            >
+              Sí, reiniciar progreso
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </section>
+  );
+}

@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import {
+  MODULE1_COMPONENTS,
+  MODULE1_DIALOGUES,
+  MODULE1_LEXEMES,
+  validateSeedCurriculum,
+} from "../../src/data/curriculumIndex";
+import { createNewSrsCard, reviewSrsCard } from "../../src/domain/srs/scheduler";
+import {
+  importValidatedBackup,
+  parseAndValidateBackup,
+  serializeBackup,
+} from "../../src/services/storage/backupService";
+import { DexieLearningRepository } from "../../src/services/storage/dexieRepository";
+
+describe("Seed Curriculum Integrity & Local-First IndexedDB Persistence", () => {
+  it("validates 100% of seed curriculum schemas and cross-references with zero errors", () => {
+    const validation = validateSeedCurriculum();
+    expect(validation.errors).toEqual([]);
+    expect(validation.ok).toBe(true);
+    expect(MODULE1_COMPONENTS.length).toBeGreaterThanOrEqual(15);
+    expect(MODULE1_LEXEMES.length).toBeGreaterThanOrEqual(30);
+    expect(MODULE1_DIALOGUES.length).toBe(5);
+  });
+
+  it("seeds, reviews, extracts dialogue chunks idempotently, and safely validates backups", async () => {
+    const repo = new DexieLearningRepository(`C_TestDB_${Date.now()}`);
+    try {
+      const initial = await repo.initialize();
+      expect(initial.cards.length).toBeGreaterThan(80);
+      expect(initial.userSettings.onboardingCompleted).toBe(false);
+
+      // Review one card
+      const firstCard = initial.cards[0]!;
+      const { updatedCard, reviewLog } = reviewSrsCard({
+        card: firstCard,
+        rating: 3,
+        sessionType: "daily",
+      });
+      await repo.saveCardAndLog(updatedCard, reviewLog);
+
+      // Extract a dialogue chunk twice (second must be idempotent)
+      const nowIso = new Date().toISOString();
+      const chunk = {
+        id: "chunk:dlg-4-study:我听不懂",
+        dialogueId: "dlg-4-study",
+        turnId: "dlg4-t4",
+        hanzi: "我听不懂",
+        syllables: [
+          { hanzi: "我", basePinyin: "wo", lexicalTone: 3 as const },
+          { hanzi: "听", basePinyin: "ting", lexicalTone: 1 as const },
+          { hanzi: "不", basePinyin: "bu", lexicalTone: 4 as const },
+          { hanzi: "懂", basePinyin: "dong", lexicalTone: 3 as const },
+        ],
+        meaningEs: "no entiendo (al escuchar)",
+        contextSentenceHanzi: "谢谢老师。我听不懂，请再说一次。",
+        contextSentenceEs: "Gracias, profesora. No entiendo al oír; por favor repítalo.",
+        audioKey: "dlg4-t4",
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        deviceId: initial.userSettings.deviceId,
+      };
+      const chunkCard = createNewSrsCard({
+        id: `card:${chunk.id}:audio_comprehension`,
+        itemId: chunk.id,
+        itemType: "chunk",
+        modality: "audio_comprehension",
+        clusterTag: "dialogue-chunks",
+      });
+
+      const firstExtract = await repo.extractDialogueChunk(chunk, [chunkCard]);
+      expect(firstExtract.alreadyExists).toBe(false);
+      const secondExtract = await repo.extractDialogueChunk(chunk, [chunkCard]);
+      expect(secondExtract.alreadyExists).toBe(true);
+
+      // Export & validate backup
+      const beforeExport = await repo.getAllState();
+      const json = serializeBackup(beforeExport);
+      expect(parseAndValidateBackup(json).ok).toBe(true);
+
+      // Reject malformed / invalid schema without touching DB
+      const badImport = await importValidatedBackup(repo, '{"schemaVersion":99,"cards":"bad"}');
+      expect(badImport.ok).toBe(false);
+
+      // Reset & restore backup atomically
+      await repo.resetAllProgress();
+      const afterReset = await repo.getAllState();
+      expect(afterReset.reviewLogs).toHaveLength(0);
+      expect(afterReset.extractedChunks).toHaveLength(0);
+
+      const restored = await importValidatedBackup(repo, json);
+      expect(restored.ok).toBe(true);
+      if (restored.ok) {
+        expect(restored.state.reviewLogs).toHaveLength(1);
+        expect(restored.state.extractedChunks).toHaveLength(1);
+      }
+    } finally {
+      await repo.close();
+    }
+  });
+});

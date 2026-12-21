@@ -1,0 +1,577 @@
+/* ==========================================================================
+   Proyecto C · @layer app sobre devand-ui
+   Minimalismo de baja carga cognitiva, codificación tonal accesible y modo nocturno
+   ========================================================================== */
+
+@layer app {
+  :root {
+    --c-hanzi-font: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI",
+      "Source Han Sans SC", system-ui, sans-serif;
+
+    /* Colores tonales accesibles (siempre acompañados de forma/símbolo, nunca solo color) */
+    --c-tone-1: light-dark(#026aa2, #5ce1e6);
+    --c-tone-2: light-dark(#0e7a4d, #5eead4);
+    --c-tone-3: light-dark(#9a5b00, #fbbf24);
+    --c-tone-4: light-dark(#b42318, #fb7185);
+    --c-tone-0: light-dark(#525866, #9ca3af);
+
+    --c-semantic: light-dark(#0f766e, #5eead4);
+    --c-phonetic: light-dark(#6d28d9, #c4b5fd);
+    --c-structural: light-dark(#4b5563, #9ca3af);
+
+    --c-shell-max: 1080px;
+    --c-study-max: 720px;
+  }
+
+  /* Modo Consolidación Nocturna: oscuridad cálida y baja estimulación antes de dormir */
+  :root[data-night-session="true"] {
+    --md-sys-color-background: #09090b;
+    --md-sys-color-surface: #0c0c10;
+    --md-sys-color-surface-container-low: #121218;
+    --md-sys-color-surface-container: #181820;
+    --md-sys-color-surface-container-high: #20202b;
+    --md-sys-color-on-background: #e6dfd5;
+    --md-sys-color-on-surface: #e6dfd5;
+    --md-sys-color-on-surface-variant: #a69f95;
+    --md-sys-color-primary: #d6b68a;
+    --md-sys-color-primary-container: #2b241b;
+    --md-sys-color-on-primary-container: #f0dec2;
+  }
+
+  body {
+    margin: 0;
+    min-block-size: 100dvh;
+    background: var(--md-sys-color-background);
+    color: var(--md-sys-color-on-background);
+    font-family: var(--app-main-font);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Asegura que .sr-only (usado por #du-toast-announcer de devand-ui) quede oculto visualmente */
+  .sr-only {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    inline-size: 1px !important;
+    block-size: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  /* Contraste WCAG AA garantizado en botones primarios de cualquier paleta devand-ui */
+  button.style-7.primary-container.on-primary-container-text {
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+  }
+
+  /* Skip link accesible (Modern Web Guidance) */
+  .c-skip-link {
+    position: fixed;
+    inset-block-start: 12px;
+    inset-inline-start: 12px;
+    z-index: 2000;
+    padding: 10px 16px;
+    border-radius: 14px;
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    text-decoration: none;
+    font-weight: 600;
+  }
+
+  /* Shell principal */
+  .c-app-shell {
+    min-block-size: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .c-header {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: var(--z-header);
+    background: color-mix(in oklab, var(--md-sys-color-background) 86%, transparent);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    backdrop-filter: blur(16px) saturate(1.4);
+    border-block-end: 1px solid var(--md-sys-color-surface-container);
+  }
+
+  .c-header-inner {
+    inline-size: 100%;
+    max-inline-size: var(--c-shell-max);
+    margin-inline: auto;
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    box-sizing: border-box;
+  }
+
+  .c-header nav {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    flex: 0 1 auto;
+  }
+
+  .c-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: transparent;
+    border: none;
+    padding: 4px 8px;
+    border-radius: 14px;
+    color: var(--md-sys-color-on-background);
+    cursor: pointer;
+  }
+
+  .c-brand-mark {
+    inline-size: 32px;
+    block-size: 32px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    font-family: var(--c-hanzi-font);
+    font-weight: 700;
+    font-size: 16px;
+  }
+
+  .c-nav-list {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    list-style: none;
+    margin: 0;
+    padding: 4px;
+    border-radius: 999px;
+    background: var(--md-sys-color-surface-container-low);
+    overflow-x: auto;
+    max-inline-size: 100%;
+    box-sizing: border-box;
+    scrollbar-width: none;
+  }
+
+  .c-nav-list::-webkit-scrollbar {
+    display: none;
+  }
+
+  .c-nav-btn {
+    min-block-size: 36px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: none;
+    background: transparent;
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+  }
+
+  .c-nav-btn:hover {
+    color: var(--md-sys-color-on-surface);
+    background: var(--md-sys-color-surface-container);
+  }
+
+  .c-nav-btn[aria-current="page"] {
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    font-weight: 600;
+  }
+
+  .c-nav-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 20px;
+    block-size: 20px;
+    padding-inline: 6px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: color-mix(in oklab, currentColor 16%, transparent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .c-main {
+    flex: 1 1 auto;
+    inline-size: 100%;
+    max-inline-size: var(--c-shell-max);
+    margin-inline: auto;
+    padding: 24px 16px 64px;
+  }
+
+  .c-study-stage {
+    max-inline-size: var(--c-study-max);
+    margin-inline: auto;
+  }
+
+  /* Tipografía Hanzi y Pinyin */
+  .c-hanzi {
+    font-family: var(--c-hanzi-font);
+    line-height: 1.15;
+    font-weight: 500;
+  }
+
+  .c-hanzi-hero {
+    font-family: var(--c-hanzi-font);
+    font-size: clamp(44px, 9vw, 68px);
+    line-height: 1.12;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+  }
+
+  .c-hanzi-xl {
+    font-family: var(--c-hanzi-font);
+    font-size: clamp(32px, 6vw, 48px);
+    line-height: 1.15;
+    font-weight: 500;
+  }
+
+  .c-hanzi-md {
+    font-family: var(--c-hanzi-font);
+    font-size: 24px;
+    line-height: 1.25;
+  }
+
+  .c-tone-1 { color: var(--c-tone-1); }
+  .c-tone-2 { color: var(--c-tone-2); }
+  .c-tone-3 { color: var(--c-tone-3); }
+  .c-tone-4 { color: var(--c-tone-4); }
+  .c-tone-0 { color: var(--c-tone-0); }
+
+  .c-syllable-row {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .c-syllable-unit {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .c-pinyin-cue {
+    min-block-size: 20px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .c-pinyin-cue--tone-only {
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  .c-sandhi-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: color-mix(in oklab, var(--c-tone-3) 18%, transparent);
+    color: var(--c-tone-3);
+  }
+
+  /* Grids responsivos */
+  .c-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+  }
+
+  .c-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px;
+  }
+
+  .c-protocol-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+  }
+
+  .c-protocol-card {
+    text-align: left;
+    border: none;
+    cursor: pointer;
+    transition: transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .c-protocol-card:hover {
+      transform: translateY(-2px);
+    }
+  }
+
+  /* Mapa de calor 4x5 de los 20 pares tonales */
+  .c-heatmap-table {
+    inline-size: 100%;
+    border-collapse: separate;
+    border-spacing: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .c-heatmap-table th {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--md-sys-color-on-surface-variant);
+    padding: 4px 6px;
+    text-align: center;
+  }
+
+  .c-heat-cell {
+    border-radius: 12px;
+    padding: 8px 6px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--md-sys-color-surface-container-high);
+    background: var(--md-sys-color-surface-container-low);
+    color: var(--md-sys-color-on-surface-variant);
+  }
+
+  .c-heat-cell--weak {
+    background: color-mix(in oklab, var(--c-tone-4) 22%, var(--md-sys-color-surface-container-low));
+    border-color: color-mix(in oklab, var(--c-tone-4) 55%, transparent);
+    color: var(--md-sys-color-on-surface);
+  }
+
+  .c-heat-cell--learning {
+    background: color-mix(in oklab, var(--c-tone-3) 20%, var(--md-sys-color-surface-container-low));
+    border-color: color-mix(in oklab, var(--c-tone-3) 50%, transparent);
+    color: var(--md-sys-color-on-surface);
+  }
+
+  .c-heat-cell--mastered {
+    background: color-mix(in oklab, var(--c-tone-2) 22%, var(--md-sys-color-surface-container-low));
+    border-color: color-mix(in oklab, var(--c-tone-2) 55%, transparent);
+    color: var(--md-sys-color-on-surface);
+  }
+
+  /* Canvas de contorno tonal F0 */
+  .c-contour-canvas-wrap {
+    inline-size: 100%;
+    border-radius: 18px;
+    padding: 12px;
+    background: var(--md-sys-color-surface-container-lowest);
+    box-shadow: 0 0 0 1px var(--md-sys-color-surface-container) inset;
+  }
+
+  .c-contour-canvas {
+    display: block;
+    inline-size: 100%;
+    block-size: 150px;
+  }
+
+  /* Componentes y badges fono-semánticos */
+  .c-role-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  .c-role-pill--semantic {
+    background: color-mix(in oklab, var(--c-semantic) 16%, transparent);
+    color: var(--c-semantic);
+  }
+
+  .c-role-pill--phonetic {
+    background: color-mix(in oklab, var(--c-phonetic) 16%, transparent);
+    color: var(--c-phonetic);
+  }
+
+  .c-role-pill--structural {
+    background: color-mix(in oklab, var(--c-structural) 16%, transparent);
+    color: var(--c-structural);
+  }
+
+  /* Chunks interactivos en microdiálogos */
+  .c-dialogue-chunk {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 4px 8px;
+    margin: 2px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--md-sys-color-on-surface);
+    cursor: pointer;
+    vertical-align: bottom;
+    transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+  }
+
+  .c-dialogue-chunk:hover {
+    background: var(--md-sys-color-surface-container);
+    border-color: var(--md-sys-color-outline-variant);
+  }
+
+  .c-dialogue-chunk--extracted {
+    border-color: color-mix(in oklab, var(--c-tone-2) 55%, transparent);
+    background: color-mix(in oklab, var(--c-tone-2) 10%, transparent);
+  }
+
+  /* Barra de independencia del pinyin */
+  .c-stacked-bar {
+    display: flex;
+    inline-size: 100%;
+    block-size: 14px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--md-sys-color-surface-container-high);
+  }
+
+  .c-stacked-seg--l0 { background: var(--md-sys-color-outline); }
+  .c-stacked-seg--l1 { background: var(--c-tone-3); }
+  .c-stacked-seg--l2 { background: var(--c-tone-2); }
+
+  /* Botones de calificación SRS (4 grados) */
+  .c-srs-ratings {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  @media (max-width: 560px) {
+    .c-srs-ratings {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .c-rating-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-block-size: 58px;
+    padding: 10px 8px;
+    border-radius: 16px;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    background: var(--md-sys-color-surface-container-low);
+    color: var(--md-sys-color-on-surface);
+    cursor: pointer;
+    transition: transform 140ms var(--ease-out), border-color 140ms var(--ease-out),
+      background-color 140ms var(--ease-out);
+  }
+
+  .c-rating-btn:hover {
+    border-color: var(--md-sys-color-primary);
+    background: var(--md-sys-color-surface-container);
+  }
+
+  .c-rating-btn--again:hover {
+    border-color: var(--c-tone-4);
+  }
+
+  .c-rating-btn--good:hover {
+    border-color: var(--c-tone-2);
+  }
+
+  /* Contenedor de micro-trazado Hanzi Writer */
+  .c-trace-box {
+    inline-size: 220px;
+    block-size: 220px;
+    margin-inline: auto;
+    border-radius: 20px;
+    background: var(--md-sys-color-surface-container-lowest);
+    box-shadow: 0 0 0 1px var(--md-sys-color-outline-variant) inset;
+    touch-action: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Modales nativos <dialog> con contención de scroll (Modern Web Guidance) */
+  dialog.du-dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog.du-dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  /* Grids de componentes y lexemas (sin compresión vertical en contenedores scrollables) */
+  .c-lexeme-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    grid-auto-rows: max-content;
+    align-content: start;
+    gap: 8px;
+    max-block-size: 460px;
+    overflow-y: auto;
+    padding: 2px;
+  }
+
+  .c-lexeme-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    block-size: auto !important;
+    min-block-size: 68px;
+    padding: 10px 8px;
+    gap: 3px;
+    line-height: 1.2;
+  }
+
+  .c-modal-card {
+    inline-size: min(92dvw, 520px);
+    max-block-size: 88dvh;
+    overflow-y: auto;
+    border-radius: 24px;
+    padding: 20px;
+    background: var(--md-sys-color-surface-container-low);
+    color: var(--md-sys-color-on-surface);
+    box-shadow: 0 0 0 1px var(--md-sys-color-outline-variant) inset, 0 24px 60px rgba(0, 0, 0, 0.35);
+  }
+
+  .c-modal-card .c-contour-canvas {
+    block-size: 108px;
+  }
+
+  .c-modal-card .c-hanzi-hero {
+    font-size: clamp(36px, 6vw, 48px);
+  }
+
+  /* Touch target mínimo en dispositivos táctiles (WCAG 2.5.8) */
+  @media (pointer: coarse) {
+    .c-nav-btn,
+    .c-rating-btn,
+    button {
+      min-block-size: 44px;
+    }
+  }
+
+  /* Focus ring visible de alto contraste (WCAG 2.4.7) */
+  :where(button, a, input, select, [tabindex]):focus-visible {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: 2px;
+  }
+}
