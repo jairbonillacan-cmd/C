@@ -1,0 +1,35 @@
+# Dependencies & build outputs (stack-agnostic base)
+node_modules/
+dist/
+build/
+out/
+coverage/
+.cache/
+.turbo/
+.vite/
+.output/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Logs & temporary files
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+tmp/
+temp/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Local AI agent skills (managed locally)
+.agents/
+skills-lock.json
