@@ -1,12 +1,14 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { closeModal, openModal } from "devand-ui";
 import {
+  ALL_DIALOGUES,
+  ALL_GRAMMAR_PATTERNS,
+  ALL_QUICK_READINGS,
   COMPONENT_BY_ID,
   LEXEME_BY_ID,
-  MODULE1_DIALOGUES,
-  MODULE1_GRAMMAR_PATTERNS,
 } from "../../data/curriculumIndex";
-import type { ExtractedChunkRecord, MicroDialogue } from "../../data/schemas";
+import type { ExtractedChunkRecord, MicroDialogue, StudyModuleNumber } from "../../data/schemas";
+import { getDialogueModuleNumber } from "../../domain/curriculum/levelRoadmap";
 import { getItemFadingLevel } from "../../domain/metrics/learningMetrics";
 import type { PatternMasteryStat } from "../../domain/metrics/skillRadar";
 import {
@@ -27,6 +29,7 @@ interface DialoguesViewProps {
   extractedChunks: readonly ExtractedChunkRecord[];
   patternMastery: Readonly<Record<string, PatternMasteryStat>>;
   playbackRate: 0.8 | 1 | 1.15;
+  initialModuleFilter?: "all" | StudyModuleNumber;
   onChangeRate: (rate: 0.8 | 1 | 1.15) => void;
   onRecordPatternAttempt: (attempt: {
     patternId: string;
@@ -58,30 +61,52 @@ interface InspectedChunkState {
   voiceId: string;
 }
 
+const MODULE_FILTER_OPTIONS: readonly ("all" | StudyModuleNumber)[] = ["all", 1, 2, 3, 4, 5];
+
 export function DialoguesView({
   cards,
   extractedChunks,
   patternMastery,
   playbackRate,
+  initialModuleFilter = "all",
   onChangeRate,
   onRecordPatternAttempt,
   onExtractChunk,
   onNotify,
 }: DialoguesViewProps) {
   const [sectionTab, setSectionTab] = useState<"dialogues" | "quick" | "patterns">("dialogues");
-  const [selectedId, setSelectedId] = useState(MODULE1_DIALOGUES[0]!.id);
+  const [moduleFilter, setModuleFilter] = useState<"all" | StudyModuleNumber>(initialModuleFilter);
+  const [selectedId, setSelectedId] = useState(ALL_DIALOGUES[0]!.id);
   const [readingMode, setReadingMode] = useState<ReadingMode>("progress");
   const [showTranslations, setShowTranslations] = useState(false);
   const [activeTurnId, setActiveTurnId] = useState<string | null>(null);
   const [isPlayingAll, setIsPlayingAll] = useState(false);
   const [inspected, setInspected] = useState<InspectedChunkState | null>(null);
 
+  useEffect(() => {
+    setModuleFilter(initialModuleFilter);
+    if (initialModuleFilter !== "all") {
+      const firstInMod = ALL_DIALOGUES.find(
+        (d) => getDialogueModuleNumber(d) === initialModuleFilter,
+      );
+      if (firstInMod) setSelectedId(firstInMod.id);
+    }
+  }, [initialModuleFilter]);
+
   const inspectorDialogRef = useRef<HTMLDialogElement | null>(null);
   useAccessibleDialogRef(inspectorDialogRef);
 
+  const filteredDialogues = useMemo(() => {
+    if (moduleFilter === "all") return ALL_DIALOGUES;
+    return ALL_DIALOGUES.filter((d) => getDialogueModuleNumber(d) === moduleFilter);
+  }, [moduleFilter]);
+
   const dialogue = useMemo(
-    () => MODULE1_DIALOGUES.find((d) => d.id === selectedId) ?? MODULE1_DIALOGUES[0]!,
-    [selectedId],
+    () =>
+      filteredDialogues.find((d) => d.id === selectedId) ??
+      filteredDialogues[0] ??
+      ALL_DIALOGUES[0]!,
+    [filteredDialogues, selectedId],
   );
 
   const extractedIdSet = useMemo(
@@ -238,7 +263,7 @@ export function DialoguesView({
           }
           onClick={() => setSectionTab("dialogues")}
         >
-          Microdiálogos ({MODULE1_DIALOGUES.length})
+          Microdiálogos ({ALL_DIALOGUES.length})
         </button>
         <button
           type="button"
@@ -251,7 +276,7 @@ export function DialoguesView({
           }
           onClick={() => setSectionTab("quick")}
         >
-          Lectura Rápida (i+1)
+          Lectura Rápida ({ALL_QUICK_READINGS.length})
         </button>
         <button
           type="button"
@@ -264,7 +289,7 @@ export function DialoguesView({
           }
           onClick={() => setSectionTab("patterns")}
         >
-          Patrones ({MODULE1_GRAMMAR_PATTERNS.length})
+          Patrones ({ALL_GRAMMAR_PATTERNS.length})
         </button>
       </div>
 
@@ -275,6 +300,7 @@ export function DialoguesView({
           playbackRate={playbackRate}
           readingMode={readingMode}
           showTranslations={showTranslations}
+          initialModuleFilter={moduleFilter}
           onInspectChunk={({
             dialogueId,
             turnId,
@@ -314,34 +340,65 @@ export function DialoguesView({
         <GrammarPatternsView
           patternMastery={patternMastery}
           playbackRate={playbackRate}
+          initialModuleFilter={moduleFilter}
           onRecordPatternAttempt={onRecordPatternAttempt}
         />
       )}
 
       {sectionTab === "dialogues" && (
         <>
-      {/* Selector de los 5 microdiálogos */}
-      <div className="simple-container gap-8 flex-wrap" role="tablist" aria-label="Elegir microdiálogo">
-        {MODULE1_DIALOGUES.map((d) => (
-          <button
-            key={d.id}
-            type="button"
-            role="tab"
-            aria-selected={d.id === dialogue.id}
-            className={
-              d.id === dialogue.id
-                ? "style-7 primary-container on-primary-container-text rounded"
-                : "style-6 rounded"
-            }
-            onClick={() => {
-              audioPlayer.stop();
-              setIsPlayingAll(false);
-              setSelectedId(d.id);
-            }}
-          >
-            {d.titleEs}
-          </button>
-        ))}
+      {/* Filtro por módulo (M1–M5) y selector de microdiálogos */}
+      <div className="simple-container direction-column gap-10">
+        <div className="simple-container gap-6 flex-wrap align-center" role="group" aria-label="Filtrar microdiálogos por módulo">
+          <span className="label-small on-surface-variant-text">Módulo:</span>
+          {MODULE_FILTER_OPTIONS.map((m) => (
+            <button
+              key={`dm-${String(m)}`}
+              type="button"
+              className={
+                moduleFilter === m
+                  ? "style-7 primary-container on-primary-container-text rounded"
+                  : "style-6 rounded"
+              }
+              style={{ padding: "4px 10px", fontSize: 12 }}
+              onClick={() => {
+                audioPlayer.stop();
+                setIsPlayingAll(false);
+                setModuleFilter(m);
+                const nextList =
+                  m === "all"
+                    ? ALL_DIALOGUES
+                    : ALL_DIALOGUES.filter((d) => getDialogueModuleNumber(d) === m);
+                if (nextList[0]) setSelectedId(nextList[0].id);
+              }}
+            >
+              {m === "all" ? `Todos (${ALL_DIALOGUES.length})` : `M${m}`}
+            </button>
+          ))}
+        </div>
+
+        <div className="simple-container gap-8 flex-wrap" role="tablist" aria-label="Elegir microdiálogo">
+          {filteredDialogues.map((d) => (
+            <button
+              key={d.id}
+              type="button"
+              role="tab"
+              aria-selected={d.id === dialogue.id}
+              className={
+                d.id === dialogue.id
+                  ? "style-7 primary-container on-primary-container-text rounded"
+                  : "style-6 rounded"
+              }
+              onClick={() => {
+                audioPlayer.stop();
+                setIsPlayingAll(false);
+                setSelectedId(d.id);
+              }}
+            >
+              {d.titleEs}
+            </button>
+          ))}
+        </div>
       </div>
 
       <article className="c-study-stage content-box border-hairline padding-24 gap-20">
@@ -391,7 +448,7 @@ export function DialoguesView({
               type="button"
               className={
                 readingMode === opt.id
-                  ? "style-2 rounded primary-container on-primary-container-text"
+                  ? "style-7 primary-container on-primary-container-text rounded"
                   : "style-6 rounded"
               }
               style={{ padding: "5px 12px", fontSize: 12 }}

@@ -8,14 +8,10 @@ const dataDir = path.join(rootDir, "src", "data");
 const sourceDir = path.join(rootDir, "node_modules", "hanzi-writer-data");
 const outDir = path.join(rootDir, "public", "hanzi-data");
 
-const dataFiles = [
-  "module0-phonetics.ts",
-  "module1-components.ts",
-  "module1-lexemes.ts",
-  "module1-dialogues.ts",
-  "module1-patterns.ts",
-  "trainingExtras.ts",
-];
+const dataFiles = fs
+  .readdirSync(dataDir)
+  .filter((file) => file.endsWith(".ts"))
+  .sort();
 
 const hanziSet = new Set();
 const hanRegex = /\p{Script=Han}/gu;

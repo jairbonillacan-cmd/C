@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { VISUAL_CONFUSABLE_SETS } from "../../data/trainingExtras";
+import { VISUAL_CONFUSABLE_SETS } from "../../data/curriculumIndex";
 import { audioPlayer } from "../../services/audio/audioPlayer";
 
 interface VisualConfusablesDrillProps {
@@ -48,7 +48,9 @@ export function VisualConfusablesDrill({
             <span className="label-small primary-text">
               ENTRENAMIENTO VISUAL VWFA · DISCRIMINACIÓN FINA DE TRAZOS
             </span>
-            <h2 className="title-large">Confusables visuales frecuentes</h2>
+            <h2 className="title-large">
+              Confusables visuales frecuentes ({VISUAL_CONFUSABLE_SETS.length} tríos)
+            </h2>
             <p className="body-small on-surface-variant-text" style={{ margin: "4px 0 0" }}>
               Entrena el reconocimiento rápido por forma estructural (sin depender del pinyin) en tríos
               que suelen confundirse al empezar.
@@ -70,7 +72,7 @@ export function VisualConfusablesDrill({
               type="button"
               className={
                 idx === setIndex
-                  ? "style-2 rounded primary-container on-primary-container-text"
+                  ? "style-7 primary-container on-primary-container-text rounded"
                   : "style-6 rounded"
               }
               onClick={() => selectSet(idx)}

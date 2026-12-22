@@ -1,4 +1,4 @@
-import { MODULE1_GRAMMAR_PATTERNS } from "../../data/module1-patterns";
+import { ALL_GRAMMAR_PATTERNS } from "../../data/curriculumIndex";
 import type { ExtractedChunkRecord, PatternAttemptRecord } from "../../data/schemas";
 import type { ToneTrialRecord } from "../phonology/tonePairs";
 import type { SrsCardRecord, SrsReviewLogRecord } from "../srs/scheduler";
@@ -39,7 +39,7 @@ export function computePatternMastery(
   }
 
   const result: Record<string, PatternMasteryStat> = {};
-  for (const pat of MODULE1_GRAMMAR_PATTERNS) {
+  for (const pat of ALL_GRAMMAR_PATTERNS) {
     const list = (byPattern.get(pat.id) ?? []).slice(-6);
     const total = list.length;
     const correct = list.filter((a) => a.correct).length;

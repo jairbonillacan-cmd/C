@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { SPANISH_MINIMAL_PAIRS } from "../../data/trainingExtras";
+import { SPANISH_MINIMAL_PAIRS } from "../../data/curriculumIndex";
 import { resolveToneSandhi } from "../../domain/phonology/toneSandhi";
 import { audioPlayer } from "../../services/audio/audioPlayer";
 
@@ -93,7 +93,7 @@ export function SpanishMinimalPairsDrill({
             type="button"
             className={
               idx === pairIndex
-                ? "style-2 rounded primary-container on-primary-container-text"
+                ? "style-7 primary-container on-primary-container-text rounded"
                 : "style-6 rounded"
             }
             onClick={() => startNextRound(idx)}

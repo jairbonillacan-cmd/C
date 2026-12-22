@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { closeModal, openModal, type ColorScheme, type ThemeId } from "devand-ui";
-import type { UserSettings } from "../../data/schemas";
+import type { ActiveModuleFocus, UserSettings } from "../../data/schemas";
 import type { LearningMetricsSnapshot } from "../../domain/metrics/learningMetrics";
 import type { FsrsForecastDay, SkillRadarAxis } from "../../domain/metrics/skillRadar";
 import { useAccessibleDialogRef } from "../../hooks/useDevandUI";
@@ -89,6 +89,7 @@ export function MetricsView({
   const maxForecast = Math.max(1, ...upcomingForecast.map((d) => d.dueCount));
   const audioCaps = audioPlayer.getCapabilities();
   const currentMaxNew = settings.maxNewPerSession ?? 5;
+  const currentModuleFocus: ActiveModuleFocus = settings.activeModuleFocus ?? "all";
 
   return (
     <section className="simple-container direction-column gap-24">
@@ -359,6 +360,29 @@ export function MetricsView({
             </div>
             <span className="body-small on-surface-variant-text">
               5 tarjetas/sesión mantiene la carga cognitiva óptima en las primeras semanas.
+            </span>
+          </div>
+
+          <div className="simple-container direction-column gap-8">
+            <span className="label-medium">Foco de módulo en la cola SRS</span>
+            <div className="simple-container gap-8 flex-wrap" role="group" aria-label="Foco de módulo SRS">
+              {(["all", 1, 2, 3, 4, 5] as const).map((focus) => (
+                <button
+                  key={String(focus)}
+                  type="button"
+                  className={
+                    currentModuleFocus === focus
+                      ? "style-7 primary-container on-primary-container-text rounded"
+                      : "style-6 rounded"
+                  }
+                  onClick={() => void onUpdateSettings({ activeModuleFocus: focus })}
+                >
+                  {focus === "all" ? "Progresivo (M1→M5)" : `Módulo ${focus}`}
+                </button>
+              ))}
+            </div>
+            <span className="body-small on-surface-variant-text">
+              En modo progresivo comienzas por supervivencia (M1) y desbloqueas de forma natural hasta A2 (M5).
             </span>
           </div>
         </article>

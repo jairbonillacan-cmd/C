@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ALL_LEXEMES,
   COMPONENT_BY_ID,
   LEXEME_BY_ID,
-  MODULE1_LEXEMES,
   getLexemesUsingComponent,
 } from "../../data/curriculumIndex";
-import type { ExtractedChunkRecord } from "../../data/schemas";
+import type { ActiveModuleFocus, ExtractedChunkRecord } from "../../data/schemas";
 import { getFadingLabelEs } from "../../domain/orthography/pinyinFading";
 import { computeContourSimilarity } from "../../domain/phonology/pitchDsp";
 import { samplePhraseContour } from "../../domain/phonology/toneContours";
@@ -33,10 +33,15 @@ import { ToneContourCanvas } from "../tone-lab/ToneContourCanvas";
 
 interface SrsSessionViewProps {
   queue: readonly SrsCardRecord[];
+  fragileQueue?: readonly SrsCardRecord[];
+  fragileCardsCount?: number;
+  activeModuleFocus?: ActiveModuleFocus;
+  initialFragileMode?: boolean;
   extractedChunks: readonly ExtractedChunkRecord[];
   desiredRetention: number;
   playbackRate: 0.8 | 1 | 1.15;
   canUndo?: boolean;
+  onChangeModuleFocus?: (focus: ActiveModuleFocus) => Promise<void>;
   onSubmitReview: (card: SrsCardRecord, rating: SrsRatingValue) => Promise<void>;
   onUndoLastReview?: () => Promise<boolean>;
   onNotify?: (message: string, tone?: "info" | "success" | "error") => void;
@@ -62,22 +67,41 @@ const MODALITY_LABELS: Record<SrsModality, string> = {
   sandhi_contrast: "Contraste de Tone Sandhi (léxico → pronunciado)",
 };
 
+const SRS_FOCUS_OPTIONS: Array<{ id: ActiveModuleFocus; label: string }> = [
+  { id: "all", label: "Progresivo" },
+  { id: 1, label: "M1" },
+  { id: 2, label: "M2" },
+  { id: 3, label: "M3" },
+  { id: 4, label: "M4" },
+  { id: 5, label: "M5" },
+];
+
 export function SrsSessionView({
   queue,
+  fragileQueue = [],
+  fragileCardsCount = 0,
+  activeModuleFocus = "all",
+  initialFragileMode = false,
   extractedChunks,
   desiredRetention,
   playbackRate,
   canUndo = false,
+  onChangeModuleFocus,
   onSubmitReview,
   onUndoLastReview,
   onNotify,
   onGoToDialogues,
 }: SrsSessionViewProps) {
+  const [fragileMode, setFragileMode] = useState(initialFragileMode);
   const [revealed, setRevealed] = useState(false);
   const [hintShown, setHintShown] = useState(false);
   const [showAnatomy, setShowAnatomy] = useState(false);
   const [pickedOption, setPickedOption] = useState<string | null>(null);
   const [completedCount, setCompletedCount] = useState(0);
+
+  useEffect(() => {
+    setFragileMode(initialFragileMode);
+  }, [initialFragileMode]);
 
   // Optional 100% local on-card pitch verification (Lemma-inspired, AudioWorklet + Pitchy)
   const trackerRef = useRef<LivePitchTracker | null>(null);
@@ -85,7 +109,8 @@ export function SrsSessionView({
   const [micMessage, setMicMessage] = useState<string | null>(null);
   const [pitchSnapshot, setPitchSnapshot] = useState<LivePitchSnapshot | null>(null);
 
-  const currentCard = queue[0] ?? null;
+  const activeQueue = fragileMode ? fragileQueue : queue;
+  const currentCard = activeQueue[0] ?? null;
 
   const chunkMap = useMemo(
     () => new Map(extractedChunks.map((c) => [c.id, c])),
@@ -161,7 +186,7 @@ export function SrsSessionView({
   const distractors = useMemo(() => {
     if (!currentCard || !content) return [];
     if (currentCard.itemType === "component") return [];
-    const pool = MODULE1_LEXEMES.filter((l) => l.hanzi !== content.hanzi);
+    const pool = ALL_LEXEMES.filter((l) => l.hanzi !== content.hanzi);
     // Deterministic slice based on card id so options don't jump during re-renders
     const seed = currentCard.id.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
     const picked: string[] = [content.hanzi];
@@ -301,33 +326,104 @@ export function SrsSessionView({
     return `${resolvedSyllables.length} sílabas · Contorno: ${toneMarks}`;
   }, [currentComponent, currentLexeme, resolvedSyllables]);
 
+  const srsControlsBar = (
+    <div className="content-box surface-container padding-12 gap-8">
+      <div className="simple-container justify-between align-center flex-wrap gap-8">
+        {onChangeModuleFocus && (
+          <div
+            className="simple-container gap-4 flex-wrap align-center"
+            role="group"
+            aria-label="Foco de módulo en la cola SRS"
+          >
+            <span className="label-small on-surface-variant-text">Foco:</span>
+            {SRS_FOCUS_OPTIONS.map((opt) => (
+              <button
+                key={String(opt.id)}
+                type="button"
+                aria-pressed={activeModuleFocus === opt.id}
+                className={
+                  activeModuleFocus === opt.id
+                    ? "style-7 primary-container on-primary-container-text rounded"
+                    : "style-6 rounded"
+                }
+                style={{ padding: "3px 9px", fontSize: 12 }}
+                onClick={() => void onChangeModuleFocus(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <button
+          type="button"
+          aria-pressed={fragileMode}
+          className={
+            fragileMode
+              ? "style-7 primary-container on-primary-container-text rounded"
+              : "style-6 rounded"
+          }
+          style={{ padding: "5px 12px", fontSize: 12 }}
+          onClick={() => setFragileMode((v) => !v)}
+        >
+          {fragileMode
+            ? `Reforzar tarjetas frágiles: activo (${fragileCardsCount})`
+            : `Reforzar tarjetas frágiles (${fragileCardsCount})`}
+        </button>
+      </div>
+      {fragileMode && (
+        <p className="body-small on-surface-variant-text" style={{ margin: 0 }}>
+          Mostrando solo tarjetas con lapsos previos o calificadas «Otra vez» para estabilizarlas sin presión.
+        </p>
+      )}
+    </div>
+  );
+
   if (!currentCard || !content) {
     return (
-      <section className="c-study-stage content-box border-hairline padding-24 gap-16">
-        <span className="label-medium primary-text">BLOQUE 3 · SRS MULTIMODAL (FSRS-6)</span>
-        <h1 className="headline-small">Cola diaria completada</h1>
-        <p className="body-medium on-surface-variant-text">
-          Has terminado todas las tarjetas vencidas y el lote de elementos nuevos de esta sesión (
-          {completedCount} repasos registrados hoy). El siguiente paso óptimo es leer un
-          microdiálogo y extraer <em>chunks</em> nuevos o esperar a la consolidación nocturna.
-        </p>
-        <div className="simple-container gap-8 flex-wrap">
-          {canUndo && onUndoLastReview && (
+      <section className="c-study-stage simple-container direction-column gap-16">
+        {srsControlsBar}
+        <div className="content-box border-hairline padding-24 gap-16">
+          <span className="label-medium primary-text">BLOQUE 3 · SRS MULTIMODAL (FSRS-6)</span>
+          <h1 className="headline-small">
+            {fragileMode ? "Sin tarjetas frágiles pendientes" : "Cola diaria completada"}
+          </h1>
+          <p className="body-medium on-surface-variant-text">
+            {fragileMode
+              ? "Ahora mismo no tienes tarjetas con lapsos ni respuestas «Otra vez» pendientes de refuerzo. Vuelve a tu cola diaria o sigue leyendo microdiálogos."
+              : `Has terminado todas las tarjetas vencidas y el lote de elementos nuevos de esta sesión (${completedCount} repasos registrados hoy). El siguiente paso óptimo es leer un microdiálogo y extraer chunks nuevos o esperar a la consolidación nocturna.`}
+          </p>
+          <div className="simple-container gap-8 flex-wrap">
+            {fragileMode && (
+              <button
+                type="button"
+                className="style-7 primary-container on-primary-container-text rounded"
+                onClick={() => setFragileMode(false)}
+              >
+                Volver a la cola diaria ({queue.length})
+              </button>
+            )}
+            {canUndo && onUndoLastReview && (
+              <button
+                type="button"
+                className="style-6 rounded"
+                onClick={() => void handleUndo()}
+              >
+                ↶ Deshacer último repaso (Z)
+              </button>
+            )}
             <button
               type="button"
-              className="style-6 rounded"
-              onClick={() => void handleUndo()}
+              className={
+                fragileMode
+                  ? "style-6 rounded"
+                  : "style-7 primary-container on-primary-container-text rounded"
+              }
+              onClick={onGoToDialogues}
             >
-              ↶ Deshacer último repaso (Z)
+              Ir a Microdiálogos comprensibles →
             </button>
-          )}
-          <button
-            type="button"
-            className="style-7 primary-container on-primary-container-text rounded"
-            onClick={onGoToDialogues}
-          >
-            Ir a Microdiálogos comprensibles →
-          </button>
+          </div>
         </div>
       </section>
     );
@@ -381,14 +477,16 @@ export function SrsSessionView({
             {getFadingLabelEs(currentCard.fadingLevel)}
           </span>
           <span className="on-surface-variant-text">
-            Restantes en cola: <strong>{queue.length}</strong>
+            Restantes en cola: <strong>{activeQueue.length}</strong>
           </span>
         </div>
       </div>
 
+      {srsControlsBar}
+
       <SegmentedProgressBar
         completed={completedCount}
-        total={completedCount + queue.length}
+        total={completedCount + activeQueue.length}
         labelEs="Progreso de la sesión SRS"
       />
 

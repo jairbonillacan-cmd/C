@@ -1,8 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  MODULE1_GRAMMAR_PATTERNS,
+  ALL_GRAMMAR_PATTERNS,
   type PatternChunkToken,
-} from "../../data/module1-patterns";
+} from "../../data/curriculumIndex";
+import type { StudyModuleNumber } from "../../data/schemas";
+import { getPatternModuleNumber } from "../../domain/curriculum/levelRoadmap";
 import type { PatternMasteryStat } from "../../domain/metrics/skillRadar";
 import { hasActiveSandhi, resolveToneSandhi } from "../../domain/phonology/toneSandhi";
 import { audioPlayer } from "../../services/audio/audioPlayer";
@@ -10,6 +12,7 @@ import { audioPlayer } from "../../services/audio/audioPlayer";
 interface GrammarPatternsViewProps {
   patternMastery: Readonly<Record<string, PatternMasteryStat>>;
   playbackRate: 0.8 | 1 | 1.15;
+  initialModuleFilter?: "all" | StudyModuleNumber;
   onRecordPatternAttempt: (attempt: {
     patternId: string;
     exerciseId: string;
@@ -43,19 +46,44 @@ function deterministicShuffle<T extends { id: string }>(
  * Lemma-inspired Pattern-by-Pattern Grammar trainer:
  * tracks live mastery % per Level 0-1 structure and trains active sentence assembly by chunks.
  */
+const MODULE_FILTER_OPTIONS: readonly ("all" | StudyModuleNumber)[] = ["all", 1, 2, 3, 4, 5];
+
 export function GrammarPatternsView({
   patternMastery,
   playbackRate,
+  initialModuleFilter = "all",
   onRecordPatternAttempt,
 }: GrammarPatternsViewProps) {
-  const [selectedPatternId, setSelectedPatternId] = useState(MODULE1_GRAMMAR_PATTERNS[0]!.id);
+  const [moduleFilter, setModuleFilter] = useState<"all" | StudyModuleNumber>(initialModuleFilter);
+  const [selectedPatternId, setSelectedPatternId] = useState(ALL_GRAMMAR_PATTERNS[0]!.id);
   const [exerciseIdx, setExerciseIdx] = useState(0);
   const [assembledIds, setAssembledIds] = useState<string[]>([]);
   const [checkedStatus, setCheckedStatus] = useState<"idle" | "correct" | "wrong">("idle");
 
+  useEffect(() => {
+    setModuleFilter(initialModuleFilter);
+    if (initialModuleFilter !== "all") {
+      const first = ALL_GRAMMAR_PATTERNS.find(
+        (p) => getPatternModuleNumber(p) === initialModuleFilter,
+      );
+      if (first) {
+        setSelectedPatternId(first.id);
+        setExerciseIdx(0);
+        setAssembledIds([]);
+        setCheckedStatus("idle");
+      }
+    }
+  }, [initialModuleFilter]);
+
+  const filteredPatterns = useMemo(() => {
+    if (moduleFilter === "all") return ALL_GRAMMAR_PATTERNS;
+    return ALL_GRAMMAR_PATTERNS.filter((p) => getPatternModuleNumber(p) === moduleFilter);
+  }, [moduleFilter]);
+
   const pattern =
-    MODULE1_GRAMMAR_PATTERNS.find((p) => p.id === selectedPatternId) ??
-    MODULE1_GRAMMAR_PATTERNS[0]!;
+    filteredPatterns.find((p) => p.id === selectedPatternId) ??
+    filteredPatterns[0] ??
+    ALL_GRAMMAR_PATTERNS[0]!;
   const exercise = pattern.exercises[exerciseIdx % pattern.exercises.length]!;
 
   const shuffledTokens = useMemo(
@@ -116,19 +144,47 @@ export function GrammarPatternsView({
 
   return (
     <div className="c-grid-2">
-      {/* Lista de los 6 patrones con barra individual de dominio */}
+      {/* Lista de los 16 patrones con filtro por módulo y barra individual de dominio */}
       <div className="content-box border-hairline padding-16 gap-12">
-        <div>
-          <span className="label-small primary-text">ENTRENAMIENTO POR ESTRUCTURAS</span>
-          <h2 className="title-medium">{MODULE1_GRAMMAR_PATTERNS.length} Patrones núcleo (Módulos 1 y 2)</h2>
-          <p className="body-small on-surface-variant-text" style={{ margin: "4px 0 0" }}>
-            Ensambla oraciones reales por bloques (<em>chunks</em>) para interiorizar el orden
-            sintáctico del mandarín sin traducir palabra por palabra.
-          </p>
+        <div className="simple-container direction-column gap-8">
+          <div>
+            <span className="label-small primary-text">ENTRENAMIENTO POR ESTRUCTURAS</span>
+            <h2 className="title-medium">
+              {ALL_GRAMMAR_PATTERNS.length} Patrones núcleo (Módulos 1–5)
+            </h2>
+            <p className="body-small on-surface-variant-text" style={{ margin: "4px 0 0" }}>
+              Ensambla oraciones reales por bloques (<em>chunks</em>) para interiorizar el orden
+              sintáctico del mandarín sin traducir palabra por palabra.
+            </p>
+          </div>
+          <div className="simple-container gap-4 flex-wrap" role="group" aria-label="Filtrar patrones por módulo">
+            {MODULE_FILTER_OPTIONS.map((m) => (
+              <button
+                key={`pm-${String(m)}`}
+                type="button"
+                className={
+                  moduleFilter === m
+                    ? "style-7 primary-container on-primary-container-text rounded"
+                    : "style-6 rounded"
+                }
+                style={{ padding: "3px 9px", fontSize: 12 }}
+                onClick={() => {
+                  setModuleFilter(m);
+                  const nextList =
+                    m === "all"
+                      ? ALL_GRAMMAR_PATTERNS
+                      : ALL_GRAMMAR_PATTERNS.filter((p) => getPatternModuleNumber(p) === m);
+                  if (nextList[0]) selectPattern(nextList[0].id);
+                }}
+              >
+                {m === "all" ? "Todos" : `M${m}`}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="simple-container direction-column gap-8">
-          {MODULE1_GRAMMAR_PATTERNS.map((pat) => {
+          {filteredPatterns.map((pat) => {
             const pStat = patternMastery[pat.id];
             const pct = pStat?.masteryPercent ?? 0;
             const isSelected = pat.id === pattern.id;

@@ -1,10 +1,12 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  QUICK_READINGS,
+  ALL_QUICK_READINGS,
   rankQuickReadingsForLearner,
   type QuickReadingChunk,
   type QuickReadingSentence,
-} from "../../data/module1-patterns";
+} from "../../data/curriculumIndex";
+import type { StudyModuleNumber } from "../../data/schemas";
+import { getQuickReadingModuleNumber } from "../../domain/curriculum/levelRoadmap";
 import { getItemFadingLevel } from "../../domain/metrics/learningMetrics";
 import { getItemFamiliarity } from "../../domain/orthography/familiarity";
 import { renderSyllableCue, type FadingLevel } from "../../domain/orthography/pinyinFading";
@@ -18,6 +20,7 @@ interface QuickPracticeReaderProps {
   playbackRate: 0.8 | 1 | 1.15;
   readingMode: "progress" | "pure_hanzi" | "temporary_help";
   showTranslations: boolean;
+  initialModuleFilter?: "all" | StudyModuleNumber;
   onInspectChunk: (params: {
     dialogueId: string;
     turnId: string;
@@ -34,18 +37,32 @@ interface QuickPracticeReaderProps {
  * Lemma-inspired Quick Practice reader: calibrates micro-stories against real FSRS-6
  * memory traces, marks unfamiliar/shaky words with subtle underlines, and supports Follow Along audio.
  */
+const MODULE_FILTER_OPTIONS: readonly ("all" | StudyModuleNumber)[] = ["all", 1, 2, 3, 4, 5];
+
 export function QuickPracticeReader({
   cards,
   extractedIdSet,
   playbackRate,
   readingMode,
   showTranslations,
+  initialModuleFilter = "all",
   onInspectChunk,
 }: QuickPracticeReaderProps) {
+  const [moduleFilter, setModuleFilter] = useState<"all" | StudyModuleNumber>(initialModuleFilter);
+
+  useEffect(() => {
+    setModuleFilter(initialModuleFilter);
+  }, [initialModuleFilter]);
+
   const ranked = useMemo(
-    () => rankQuickReadingsForLearner(QUICK_READINGS, cards),
+    () => rankQuickReadingsForLearner(ALL_QUICK_READINGS, cards),
     [cards],
   );
+
+  const filteredRanked = useMemo(() => {
+    if (moduleFilter === "all") return ranked;
+    return ranked.filter((item) => getQuickReadingModuleNumber(item.passage) === moduleFilter);
+  }, [moduleFilter, ranked]);
 
   const [selectedId, setSelectedId] = useState<string>(ranked[0]!.passage.id);
   const [activeSentenceId, setActiveSentenceId] = useState<string | null>(null);
@@ -53,7 +70,9 @@ export function QuickPracticeReader({
   const abortFollowRef = useRef(false);
 
   const currentRanked =
-    ranked.find((r) => r.passage.id === selectedId) ?? ranked[0]!;
+    filteredRanked.find((r) => r.passage.id === selectedId) ??
+    filteredRanked[0] ??
+    ranked[0]!;
   const passage = currentRanked.passage;
 
   const playSentence = async (sentence: QuickReadingSentence) => {
@@ -91,9 +110,34 @@ export function QuickPracticeReader({
 
   return (
     <div className="c-study-stage simple-container direction-column gap-16">
-      {/* Selector calibrado por cobertura FSRS */}
+      {/* Filtro de módulo + selector calibrado por cobertura FSRS */}
+      <div className="simple-container gap-6 flex-wrap align-center" role="group" aria-label="Filtrar lecturas rápidas por módulo">
+        <span className="label-small on-surface-variant-text">Módulo:</span>
+        {MODULE_FILTER_OPTIONS.map((m) => (
+          <button
+            key={`qm-${String(m)}`}
+            type="button"
+            className={
+              moduleFilter === m
+                ? "style-7 primary-container on-primary-container-text rounded"
+                : "style-6 rounded"
+            }
+            style={{ padding: "4px 10px", fontSize: 12 }}
+            onClick={() => {
+              abortFollowRef.current = true;
+              audioPlayer.stop();
+              setFollowAlong(false);
+              setActiveSentenceId(null);
+              setModuleFilter(m);
+            }}
+          >
+            {m === "all" ? `Todos (${ALL_QUICK_READINGS.length})` : `M${m}`}
+          </button>
+        ))}
+      </div>
+
       <div className="c-grid-2" role="tablist" aria-label="Elegir microlectura calibrada">
-        {ranked.map((item) => {
+        {filteredRanked.map((item) => {
           const isSelected = item.passage.id === passage.id;
           return (
             <button

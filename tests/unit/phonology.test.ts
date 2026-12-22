@@ -18,7 +18,7 @@ import {
   medianFilter,
   normalizeToChaoScale,
 } from "../../src/domain/phonology/pitchDsp";
-import { TONE_PAIR_DRILLS } from "../../src/data/module0-phonetics";
+import { TONE_PAIR_DRILLS } from "../../src/data/curriculumIndex";
 
 describe("Tone Sandhi & Pinyin Diacritics", () => {
   it("applies official Hanyu Pinyin tone placement rules", () => {
@@ -98,16 +98,19 @@ describe("Tone Sandhi & Pinyin Diacritics", () => {
 });
 
 describe("HVPT 20 Tone Pairs Matrix & Adaptive Selector", () => {
-  it("covers all 20 Mandarin disyllabic tone combinations with >=2 distinct HVPT words each", () => {
+  it("covers all 20 Mandarin disyllabic tone combinations across 66 HVPT words (>=3 per pair) with accurate lexical tones & sandhi flags", () => {
     expect(ALL_TONE_PAIR_KEYS.length).toBe(20);
+    expect(TONE_PAIR_DRILLS.length).toBe(66);
+    expect(new Set(TONE_PAIR_DRILLS.map((d) => d.id)).size).toBe(66);
+
     for (const key of ALL_TONE_PAIR_KEYS) {
       const matching = TONE_PAIR_DRILLS.filter((d) => d.pairKey === key);
-      expect(matching.length).toBeGreaterThanOrEqual(2);
-      // Verify lexical tones of non-sandhi items match pairKey accurately
+      expect(matching.length).toBeGreaterThanOrEqual(3);
       for (const drill of matching) {
-        if (!drill.isSandhi) {
-          expect(`${drill.syllables[0]?.lexicalTone}-${drill.syllables[1]?.lexicalTone}`).toBe(key);
-        }
+        expect(`${drill.syllables[0]?.lexicalTone}-${drill.syllables[1]?.lexicalTone}`).toBe(key);
+        expect(`${drill.firstTone}-${drill.secondTone}`).toBe(key);
+        const resolved = resolveToneSandhi(drill.syllables);
+        expect(hasActiveSandhi(resolved)).toBe(drill.isSandhi);
       }
     }
   });

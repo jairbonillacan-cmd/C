@@ -8,6 +8,23 @@ export const ToneNumberSchema = z.union([
   z.literal(4),
 ]);
 
+export const StudyModuleNumberSchema = z.union([
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+  z.literal(4),
+  z.literal(5),
+]);
+
+export const ActiveModuleFocusSchema = z.union([
+  z.literal("all"),
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+  z.literal(4),
+  z.literal(5),
+]);
+
 export const SyllableInputSchema = z.object({
   hanzi: z.string().min(1).max(2),
   basePinyin: z.string().min(1).max(12),
@@ -81,6 +98,7 @@ export const ComponentEntrySchema = z.object({
   radicalCode: z.string().min(1),
   visualConfusables: z.array(z.string()).default([]),
   traceGlyph: z.string().min(1).max(1),
+  moduleNumber: StudyModuleNumberSchema.optional(),
 });
 
 export const LexemeEntrySchema = z.object({
@@ -91,7 +109,7 @@ export const LexemeEntrySchema = z.object({
   literalEs: z.string().min(1),
   clusterTag: z.string().min(1),
   hsk3Level: z.union([z.literal(1), z.literal(2)]),
-  moduleNumber: z.union([z.literal(1), z.literal(2)]).optional(),
+  moduleNumber: StudyModuleNumberSchema.optional(),
   components: z
     .array(
       z.object({
@@ -125,6 +143,7 @@ export const MicroDialogueSchema = z.object({
   titleEs: z.string().min(1),
   situationEs: z.string().min(1),
   levelTag: z.string().min(1),
+  moduleNumber: StudyModuleNumberSchema.optional(),
   speakers: z
     .array(
       z.object({
@@ -244,6 +263,7 @@ export const UserSettingsSchema = z.object({
   desiredRetention: z.number().min(0.75).max(0.97),
   playbackRate: z.union([z.literal(0.8), z.literal(1), z.literal(1.15)]),
   maxNewPerSession: z.number().int().min(1).max(20).default(5),
+  activeModuleFocus: ActiveModuleFocusSchema.default("all"),
   nightModeAutoTheme: z.boolean(),
   deviceId: z.string().min(1).max(80),
   updatedAt: z.string().datetime(),
@@ -270,6 +290,8 @@ export const BackupPayloadSchema = z.object({
   userSettings: UserSettingsSchema,
 });
 
+export type StudyModuleNumber = z.infer<typeof StudyModuleNumberSchema>;
+export type ActiveModuleFocus = z.infer<typeof ActiveModuleFocusSchema>;
 export type TonePairDrill = z.infer<typeof TonePairDrillSchema>;
 export type SpanishPhonologyNote = z.infer<typeof SpanishPhonologyNoteSchema>;
 export type ComponentEntry = z.infer<typeof ComponentEntrySchema>;

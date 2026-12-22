@@ -1,12 +1,16 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { closeModal, openModal } from "devand-ui";
 import {
+  ALL_COMPONENTS,
+  ALL_LEXEMES,
   COMPONENT_BY_ID,
-  MODULE1_COMPONENTS,
-  MODULE1_LEXEMES,
   getLexemesUsingComponent,
 } from "../../data/curriculumIndex";
-import type { ComponentEntry, LexemeEntry } from "../../data/schemas";
+import type { ComponentEntry, LexemeEntry, StudyModuleNumber } from "../../data/schemas";
+import {
+  getComponentModuleNumber,
+  getLexemeModuleNumber,
+} from "../../domain/curriculum/levelRoadmap";
 import { getItemFadingLevel } from "../../domain/metrics/learningMetrics";
 import {
   classifyComponentFormation,
@@ -26,8 +30,11 @@ type LexemeFilterId =
   | "greetings"
   | "pronouns"
   | "people"
+  | "family"
   | "verbs"
   | "food"
+  | "city_weather"
+  | "connectors"
   | "particles"
   | "sandhi";
 
@@ -36,24 +43,41 @@ const LEXEME_CLUSTER_FILTERS: Array<{ id: LexemeFilterId; label: string }> = [
   { id: "greetings", label: "Saludos y cortesía" },
   { id: "pronouns", label: "Pronombres" },
   { id: "people", label: "Personas" },
-  { id: "verbs", label: "Verbos y estudio" },
+  { id: "family", label: "Familia" },
+  { id: "verbs", label: "Verbos, rutina y ocio" },
   { id: "food", label: "Comida" },
+  { id: "city_weather", label: "Ciudad y clima" },
+  { id: "connectors", label: "Conectores" },
   { id: "particles", label: "Partículas y tiempo" },
   { id: "sandhi", label: "Con Sandhi" },
 ];
+
+const MODULE_FILTER_OPTIONS: readonly ("all" | StudyModuleNumber)[] = ["all", 1, 2, 3, 4, 5];
 
 function matchesLexemeCluster(lex: LexemeEntry, filter: LexemeFilterId): boolean {
   if (filter === "all") return true;
   if (filter === "sandhi") return hasActiveSandhi(resolveToneSandhi(lex.syllables));
   if (filter === "greetings") return lex.clusterTag === "greetings" || lex.clusterTag === "courtesy";
+  if (filter === "family") return lex.clusterTag === "family";
   if (filter === "verbs") {
     return (
       lex.clusterTag === "verbs-core" ||
       lex.clusterTag === "communication" ||
       lex.clusterTag === "movement" ||
-      lex.clusterTag === "study"
+      lex.clusterTag === "study" ||
+      lex.clusterTag === "routine" ||
+      lex.clusterTag === "leisure"
     );
   }
+  if (filter === "city_weather") {
+    return (
+      lex.clusterTag === "transport" ||
+      lex.clusterTag === "places" ||
+      lex.clusterTag === "weather" ||
+      lex.clusterTag === "shopping"
+    );
+  }
+  if (filter === "connectors") return lex.clusterTag === "connectors";
   if (filter === "particles") {
     return (
       lex.clusterTag === "particles" ||
@@ -67,6 +91,7 @@ function matchesLexemeCluster(lex: LexemeEntry, filter: LexemeFilterId): boolean
 interface CharactersViewProps {
   cards: readonly SrsCardRecord[];
   playbackRate: 0.8 | 1 | 1.15;
+  initialModuleFilter?: "all" | StudyModuleNumber;
 }
 
 export type HanziFontStyle = "sans" | "serif" | "kaiti";
@@ -85,16 +110,37 @@ function normalizeSearch(str: string): string {
     .trim();
 }
 
-export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
-  const [subTab, setSubTab] = useState<"components" | "lexemes" | "confusables">("components");
+export function CharactersView({
+  cards,
+  playbackRate,
+  initialModuleFilter = "all",
+}: CharactersViewProps) {
+  const [subTab, setSubTab] = useState<"components" | "lexemes" | "confusables">(
+    initialModuleFilter === "all" ? "components" : "lexemes",
+  );
   const [fontStyle, setFontStyle] = useState<HanziFontStyle>("sans");
-  const [selectedComponent, setSelectedComponent] = useState<ComponentEntry>(MODULE1_COMPONENTS[0]!);
-  const [selectedLexeme, setSelectedLexeme] = useState<LexemeEntry>(MODULE1_LEXEMES[0]!);
+  const [componentModuleFilter, setComponentModuleFilter] = useState<"all" | StudyModuleNumber>(
+    initialModuleFilter,
+  );
+  const [selectedComponent, setSelectedComponent] = useState<ComponentEntry>(ALL_COMPONENTS[0]!);
+  const [selectedLexeme, setSelectedLexeme] = useState<LexemeEntry>(ALL_LEXEMES[0]!);
   const [searchQuery, setSearchQuery] = useState("");
-  const [moduleFilter, setModuleFilter] = useState<"all" | 1 | 2>("all");
+  const [moduleFilter, setModuleFilter] = useState<"all" | StudyModuleNumber>(initialModuleFilter);
   const [clusterFilter, setClusterFilter] = useState<LexemeFilterId>("all");
   const [fadingFilter, setFadingFilter] = useState<"all" | FadingLevel>("all");
   const [previewFadingOverride, setPreviewFadingOverride] = useState<FadingLevel | "auto">("auto");
+
+  useEffect(() => {
+    setModuleFilter(initialModuleFilter);
+    setComponentModuleFilter(initialModuleFilter);
+    if (initialModuleFilter !== "all") {
+      setSubTab("lexemes");
+      const firstInMod = ALL_LEXEMES.find(
+        (l) => getLexemeModuleNumber(l) === initialModuleFilter,
+      );
+      if (firstInMod) setSelectedLexeme(firstInMod);
+    }
+  }, [initialModuleFilter]);
 
   // Optional micro-tracing native <dialog> using devand-ui top-layer physics
   const traceDialogRef = useRef<HTMLDialogElement | null>(null);
@@ -120,10 +166,15 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
     [selectedComponent.id],
   );
 
+  const filteredComponents = useMemo(() => {
+    if (componentModuleFilter === "all") return ALL_COMPONENTS;
+    return ALL_COMPONENTS.filter((c) => getComponentModuleNumber(c) === componentModuleFilter);
+  }, [componentModuleFilter]);
+
   const filteredLexemes = useMemo(() => {
     const q = normalizeSearch(searchQuery);
-    return MODULE1_LEXEMES.filter((lex) => {
-      const mod = lex.moduleNumber ?? 1;
+    return ALL_LEXEMES.filter((lex) => {
+      const mod = getLexemeModuleNumber(lex);
       if (moduleFilter !== "all" && mod !== moduleFilter) return false;
       if (!matchesLexemeCluster(lex, clusterFilter)) return false;
       if (fadingFilter !== "all" && getItemFadingLevel(lex.id, cards) !== fadingFilter) {
@@ -169,7 +220,7 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
                 type="button"
                 className={
                   fontStyle === opt.id
-                    ? "style-2 rounded primary-container on-primary-container-text"
+                    ? "style-7 primary-container on-primary-container-text rounded"
                     : "style-6 rounded"
                 }
                 style={{ padding: "4px 10px", fontSize: 12 }}
@@ -192,7 +243,7 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
             }
             onClick={() => setSubTab("components")}
           >
-            {MODULE1_COMPONENTS.length} Componentes base
+            {ALL_COMPONENTS.length} Componentes base
           </button>
           <button
             type="button"
@@ -205,7 +256,7 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
             }
             onClick={() => setSubTab("lexemes")}
           >
-            {MODULE1_LEXEMES.length} Palabras derivadas
+            {ALL_LEXEMES.length} Palabras derivadas
           </button>
           <button
             type="button"
@@ -226,9 +277,36 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
 
       {subTab === "components" ? (
         <div className="c-grid-2">
-          {/* Galería compacta de los 18 componentes productivos */}
+          {/* Galería compacta de los 42 componentes productivos (M1–M5) */}
           <div className="content-box border-hairline padding-16 gap-12">
-            <h2 className="title-medium">Elige un bloque reutilizable</h2>
+            <div className="simple-container justify-between align-center flex-wrap gap-8">
+              <h2 className="title-medium">
+                Bloques reutilizables ({filteredComponents.length}/{ALL_COMPONENTS.length})
+              </h2>
+              <div className="simple-container gap-4 flex-wrap" role="group" aria-label="Filtrar componentes por módulo">
+                {MODULE_FILTER_OPTIONS.map((m) => (
+                  <button
+                    key={`cm-${String(m)}`}
+                    type="button"
+                    className={
+                      componentModuleFilter === m
+                        ? "style-7 primary-container on-primary-container-text rounded"
+                        : "style-6 rounded"
+                    }
+                    style={{ padding: "3px 9px", fontSize: 12 }}
+                    onClick={() => {
+                      setComponentModuleFilter(m);
+                      if (m !== "all") {
+                        const first = ALL_COMPONENTS.find((c) => getComponentModuleNumber(c) === m);
+                        if (first) setSelectedComponent(first);
+                      }
+                    }}
+                  >
+                    {m === "all" ? "Todos" : `M${m}`}
+                  </button>
+                ))}
+              </div>
+            </div>
             <p className="body-small on-surface-variant-text">
               En lugar de memorizar caracteres trazo por trazo, agrupa bloques visuales frecuentes en la VWFA.
             </p>
@@ -239,7 +317,7 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
                 gap: 8,
               }}
             >
-              {MODULE1_COMPONENTS.map((comp) => {
+              {filteredComponents.map((comp) => {
                 const isSelected = comp.id === selectedComponent.id;
                 return (
                   <button
@@ -328,11 +406,11 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
 
             <div className="simple-container direction-column gap-8">
               <h3 className="title-small">
-                Palabras del Módulo 1 que reutilizan «{selectedComponent.glyph}» ({derivedForComponent.length})
+                Palabras del curso (M1–M5) que reutilizan «{selectedComponent.glyph}» ({derivedForComponent.length})
               </h3>
               {derivedForComponent.length === 0 ? (
                 <p className="body-small on-surface-variant-text">
-                  Este bloque aparecerá en el Módulo 2 y sirve como base de contraste visual desde hoy.
+                  Este bloque sirve como base de contraste visual y de composición ortográfica.
                 </p>
               ) : (
                 <div className="simple-container gap-8 flex-wrap">
@@ -362,22 +440,28 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
           <div className="content-box border-hairline padding-16 gap-12">
             <div className="simple-container justify-between align-center flex-wrap gap-8">
               <h2 className="title-medium">
-                Vocabulario núcleo ({filteredLexemes.length}/{MODULE1_LEXEMES.length})
+                Vocabulario núcleo ({filteredLexemes.length}/{ALL_LEXEMES.length})
               </h2>
-              <div className="simple-container gap-4" role="group" aria-label="Filtrar por módulo">
-                {(["all", 1, 2] as const).map((m) => (
+              <div className="simple-container gap-4 flex-wrap" role="group" aria-label="Filtrar por módulo">
+                {MODULE_FILTER_OPTIONS.map((m) => (
                   <button
                     key={`m-${String(m)}`}
                     type="button"
                     className={
                       moduleFilter === m
-                        ? "style-2 rounded primary-container on-primary-container-text"
+                        ? "style-7 primary-container on-primary-container-text rounded"
                         : "style-6 rounded"
                     }
                     style={{ padding: "3px 9px", fontSize: 12 }}
-                    onClick={() => setModuleFilter(m)}
+                    onClick={() => {
+                      setModuleFilter(m);
+                      if (m !== "all") {
+                        const first = ALL_LEXEMES.find((l) => getLexemeModuleNumber(l) === m);
+                        if (first) setSelectedLexeme(first);
+                      }
+                    }}
                   >
-                    {m === "all" ? "M1+M2" : `M${m}`}
+                    {m === "all" ? "Todos" : `M${m}`}
                   </button>
                 ))}
               </div>
@@ -388,7 +472,7 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
               className="c-search-input"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar hanzi, pinyin o español (ej. 茶, pingguo, casa)…"
+              placeholder="Buscar hanzi, pinyin o español (ej. 茶, pingguo, ditie, familia)…"
               aria-label="Buscar palabra por hanzi, pinyin o español"
             />
 
@@ -400,7 +484,7 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
                     type="button"
                     className={
                       clusterFilter === f.id
-                        ? "style-2 rounded primary-container on-primary-container-text"
+                        ? "style-7 primary-container on-primary-container-text rounded"
                         : "style-6 rounded"
                     }
                     style={{ padding: "4px 10px", fontSize: 12 }}
@@ -417,7 +501,7 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
                     type="button"
                     className={
                       fadingFilter === lvl
-                        ? "style-2 rounded primary-container on-primary-container-text"
+                        ? "style-7 primary-container on-primary-container-text rounded"
                         : "style-6 rounded"
                     }
                     style={{ padding: "3px 9px", fontSize: 12 }}
@@ -480,7 +564,7 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
                     type="button"
                     className={
                       previewFadingOverride === opt
-                        ? "style-2 rounded primary-container on-primary-container-text"
+                        ? "style-7 primary-container on-primary-container-text rounded"
                         : "style-6 rounded"
                     }
                     style={{ padding: "4px 10px", fontSize: 12 }}

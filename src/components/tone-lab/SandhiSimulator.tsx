@@ -252,7 +252,7 @@ export function SandhiSimulator({ speakerId, playbackRate }: SandhiSimulatorProp
               type="button"
               className={
                 preset.id === item.id
-                  ? "style-2 rounded primary-container on-primary-container-text"
+                  ? "style-7 primary-container on-primary-container-text rounded"
                   : "style-6 rounded"
               }
               onClick={() => setSelectedId(item.id)}

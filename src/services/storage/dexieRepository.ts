@@ -46,6 +46,7 @@ export function createDefaultUserSettings(deviceId?: string): UserSettings {
     desiredRetention: 0.9,
     playbackRate: 1,
     maxNewPerSession: 5,
+    activeModuleFocus: "all",
     nightModeAutoTheme: true,
     deviceId: id,
     updatedAt: new Date().toISOString(),
@@ -116,7 +117,13 @@ export class DexieLearningRepository implements LearningRepository {
         this.db.userSettings.get("profile"),
       ]);
 
-    const userSettings = existingSettings ?? createDefaultUserSettings();
+    const userSettings: UserSettings = existingSettings
+      ? {
+          ...existingSettings,
+          activeModuleFocus: existingSettings.activeModuleFocus ?? "all",
+          maxNewPerSession: existingSettings.maxNewPerSession ?? 5,
+        }
+      : createDefaultUserSettings();
     return {
       cards,
       reviewLogs,

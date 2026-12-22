@@ -1,15 +1,25 @@
 import { describe, expect, it } from "vitest";
 import {
+  ALL_COMPONENTS,
+  ALL_DIALOGUES,
+  ALL_GRAMMAR_PATTERNS,
+  ALL_LEXEMES,
+  ALL_QUICK_READINGS,
+  COMPONENT_BY_ID,
   LEXEME_BY_ID,
-  MODULE1_COMPONENTS,
-  MODULE1_DIALOGUES,
-  MODULE1_GRAMMAR_PATTERNS,
-  MODULE1_LEXEMES,
-  QUICK_READINGS,
   SPANISH_MINIMAL_PAIRS,
+  TONE_PAIR_DRILLS,
   VISUAL_CONFUSABLE_SETS,
   validateSeedCurriculum,
 } from "../../src/data/curriculumIndex";
+import {
+  getComponentModuleNumber,
+  getDialogueModuleNumber,
+  getLexemeModuleNumber,
+  getPatternModuleNumber,
+  getQuickReadingModuleNumber,
+} from "../../src/domain/curriculum/levelRoadmap";
+import { ALL_TONE_PAIR_KEYS } from "../../src/domain/phonology/tonePairs";
 import { createNewSrsCard, reviewSrsCard } from "../../src/domain/srs/scheduler";
 import {
   importValidatedBackup,
@@ -19,24 +29,85 @@ import {
 import { DexieLearningRepository } from "../../src/services/storage/dexieRepository";
 
 describe("Seed Curriculum Integrity & Local-First IndexedDB Persistence", () => {
-  it("validates 100% of seed curriculum schemas and cross-references with zero errors", () => {
+  it("validates 100% of M0–M5 seed curriculum schemas and cross-references with zero errors", () => {
     const validation = validateSeedCurriculum();
     expect(validation.errors).toEqual([]);
     expect(validation.ok).toBe(true);
-    expect(MODULE1_COMPONENTS.length).toBe(24);
-    expect(MODULE1_LEXEMES.length).toBe(60);
-    expect(MODULE1_DIALOGUES.length).toBe(7);
-    expect(SPANISH_MINIMAL_PAIRS.length).toBe(5);
-    expect(VISUAL_CONFUSABLE_SETS.length).toBe(6);
-    expect(MODULE1_GRAMMAR_PATTERNS.length).toBe(8);
-    for (const pat of MODULE1_GRAMMAR_PATTERNS) {
+
+    // Exact Basic Mandarin (M0–M5 · A2) counts
+    expect(ALL_COMPONENTS.length).toBe(42);
+    expect(ALL_LEXEMES.length).toBe(135);
+    expect(ALL_DIALOGUES.length).toBe(13);
+    expect(ALL_QUICK_READINGS.length).toBe(10);
+    expect(ALL_GRAMMAR_PATTERNS.length).toBe(16);
+    expect(TONE_PAIR_DRILLS.length).toBe(66);
+    expect(SPANISH_MINIMAL_PAIRS.length).toBe(10);
+    expect(VISUAL_CONFUSABLE_SETS.length).toBe(12);
+
+    // Module distribution checks (M1..M5)
+    expect(ALL_COMPONENTS.filter((c) => getComponentModuleNumber(c) === 1)).toHaveLength(18);
+    expect(ALL_COMPONENTS.filter((c) => getComponentModuleNumber(c) === 2)).toHaveLength(6);
+    expect(ALL_COMPONENTS.filter((c) => getComponentModuleNumber(c) === 3)).toHaveLength(6);
+    expect(ALL_COMPONENTS.filter((c) => getComponentModuleNumber(c) === 4)).toHaveLength(6);
+    expect(ALL_COMPONENTS.filter((c) => getComponentModuleNumber(c) === 5)).toHaveLength(6);
+
+    expect(ALL_LEXEMES.filter((l) => getLexemeModuleNumber(l) === 1)).toHaveLength(41);
+    expect(ALL_LEXEMES.filter((l) => getLexemeModuleNumber(l) === 2)).toHaveLength(19);
+    expect(ALL_LEXEMES.filter((l) => getLexemeModuleNumber(l) === 3)).toHaveLength(25);
+    expect(ALL_LEXEMES.filter((l) => getLexemeModuleNumber(l) === 4)).toHaveLength(25);
+    expect(ALL_LEXEMES.filter((l) => getLexemeModuleNumber(l) === 5)).toHaveLength(25);
+
+    expect(ALL_DIALOGUES.filter((d) => getDialogueModuleNumber(d) === 1)).toHaveLength(5);
+    expect(ALL_DIALOGUES.filter((d) => getDialogueModuleNumber(d) === 2)).toHaveLength(2);
+    expect(ALL_DIALOGUES.filter((d) => getDialogueModuleNumber(d) === 3)).toHaveLength(2);
+    expect(ALL_DIALOGUES.filter((d) => getDialogueModuleNumber(d) === 4)).toHaveLength(2);
+    expect(ALL_DIALOGUES.filter((d) => getDialogueModuleNumber(d) === 5)).toHaveLength(2);
+
+    expect(ALL_QUICK_READINGS.filter((q) => getQuickReadingModuleNumber(q) === 1)).toHaveLength(3);
+    expect(ALL_QUICK_READINGS.filter((q) => getQuickReadingModuleNumber(q) === 2)).toHaveLength(1);
+    expect(ALL_QUICK_READINGS.filter((q) => getQuickReadingModuleNumber(q) === 3)).toHaveLength(2);
+    expect(ALL_QUICK_READINGS.filter((q) => getQuickReadingModuleNumber(q) === 4)).toHaveLength(2);
+    expect(ALL_QUICK_READINGS.filter((q) => getQuickReadingModuleNumber(q) === 5)).toHaveLength(2);
+
+    expect(ALL_GRAMMAR_PATTERNS.filter((p) => getPatternModuleNumber(p) === 1)).toHaveLength(6);
+    expect(ALL_GRAMMAR_PATTERNS.filter((p) => getPatternModuleNumber(p) === 2)).toHaveLength(2);
+    expect(ALL_GRAMMAR_PATTERNS.filter((p) => getPatternModuleNumber(p) === 3)).toHaveLength(2);
+    expect(ALL_GRAMMAR_PATTERNS.filter((p) => getPatternModuleNumber(p) === 4)).toHaveLength(2);
+    expect(ALL_GRAMMAR_PATTERNS.filter((p) => getPatternModuleNumber(p) === 5)).toHaveLength(4);
+
+    // 100% lexeme -> component, clozeTargetHanzi, and spoiler-free Spanish meaning integrity
+    for (const lex of ALL_LEXEMES) {
+      expect(lex.components.length).toBeGreaterThanOrEqual(1);
+      for (const ref of lex.components) {
+        expect(COMPONENT_BY_ID.has(ref.componentId)).toBe(true);
+      }
+      expect(lex.exampleSentence.hanzi).toContain(lex.exampleSentence.clozeTargetHanzi);
+      expect(lex.meaningEs).not.toMatch(/sandhi|[āǎēěīǐōǒūǔǖǘǚǜ]/i);
+    }
+
+    // 100% grammar pattern exercises integrity (16 patterns × 3 = 48 exercises)
+    let totalPatternExercises = 0;
+    for (const pat of ALL_GRAMMAR_PATTERNS) {
       expect(pat.exercises.length).toBe(3);
+      totalPatternExercises += pat.exercises.length;
       for (const ex of pat.exercises) {
         expect(ex.tokens.map((t) => t.hanzi).join("")).toBe(ex.targetHanzi);
       }
     }
-    expect(QUICK_READINGS.length).toBe(4);
-    for (const qr of QUICK_READINGS) {
+    expect(totalPatternExercises).toBe(48);
+
+    // 100% dialogue & quick reading lexemeId referential integrity
+    for (const dlg of ALL_DIALOGUES) {
+      expect(dlg.turns.length).toBeGreaterThanOrEqual(4);
+      for (const turn of dlg.turns) {
+        for (const chunk of turn.chunks) {
+          if (chunk.lexemeId) {
+            expect(LEXEME_BY_ID.has(chunk.lexemeId)).toBe(true);
+          }
+        }
+      }
+    }
+    for (const qr of ALL_QUICK_READINGS) {
       for (const s of qr.sentences) {
         for (const c of s.chunks) {
           if (c.lexemeId) {
@@ -45,14 +116,42 @@ describe("Seed Curriculum Integrity & Local-First IndexedDB Persistence", () => 
         }
       }
     }
+
+    // All 20 tone pairs covered with >= 3 HVPT drills each
+    for (const key of ALL_TONE_PAIR_KEYS) {
+      const drills = TONE_PAIR_DRILLS.filter((d) => d.pairKey === key);
+      expect(drills.length).toBeGreaterThanOrEqual(3);
+    }
+
+    // All 12 VWFA confusable sets have >= 3 unique hanzi options
+    for (const set of VISUAL_CONFUSABLE_SETS) {
+      expect(set.options.length).toBeGreaterThanOrEqual(3);
+      expect(new Set(set.options.map((o) => o.hanzi)).size).toBe(set.options.length);
+    }
   });
 
-  it("seeds, reviews, extracts dialogue chunks idempotently, and safely validates backups", async () => {
+  it("seeds M1->M5 cards, persists activeModuleFocus, and preserves v1/v2 backup backward compatibility", async () => {
     const repo = new DexieLearningRepository(`C_TestDB_${Date.now()}`);
     try {
       const initial = await repo.initialize();
-      expect(initial.cards.length).toBeGreaterThan(80);
+      expect(initial.cards.length).toBeGreaterThan(400);
       expect(initial.userSettings.onboardingCompleted).toBe(false);
+      expect(initial.userSettings.activeModuleFocus).toBe("all");
+
+      // Earliest seeded lexeme card must belong to Module 1 (Day-0 survival priority)
+      const earliestLexemeCard = [...initial.cards]
+        .filter((c) => c.itemType === "lexeme")
+        .sort((a, b) => a.introducedAt.localeCompare(b.introducedAt))[0]!;
+      const earliestLex = LEXEME_BY_ID.get(earliestLexemeCard.itemId)!;
+      expect(getLexemeModuleNumber(earliestLex)).toBe(1);
+
+      // Persist activeModuleFocus = 4 in IndexedDB
+      await repo.saveUserSettings({
+        ...initial.userSettings,
+        activeModuleFocus: 4,
+      });
+      const afterFocusChange = await repo.getAllState();
+      expect(afterFocusChange.userSettings.activeModuleFocus).toBe(4);
 
       // Review one card, test atomic Undo, then re-apply review
       const firstCard = initial.cards[0]!;
@@ -117,26 +216,61 @@ describe("Seed Curriculum Integrity & Local-First IndexedDB Persistence", () => 
         createdAt: nowIso,
       });
 
-      // Export & validate v2 backup + verify v1 backward compatibility
+      // Export & validate v2 backup (preserving activeModuleFocus: 4)
       const beforeExport = await repo.getAllState();
       expect(beforeExport.patternAttempts).toHaveLength(1);
+      expect(beforeExport.userSettings.activeModuleFocus).toBe(4);
       const json = serializeBackup(beforeExport);
-      expect(parseAndValidateBackup(json).ok).toBe(true);
+      const parsedV2 = parseAndValidateBackup(json);
+      expect(parsedV2.ok).toBe(true);
+      if (parsedV2.ok) {
+        expect(parsedV2.payload.userSettings.activeModuleFocus).toBe(4);
+      }
 
-      const v1Compat = JSON.parse(json) as Record<string, unknown>;
+      // Legacy v2 backup WITHOUT activeModuleFocus must default cleanly to "all"
+      const v2Legacy = JSON.parse(json) as {
+        schemaVersion: number;
+        userSettings: Record<string, unknown>;
+      };
+      delete v2Legacy.userSettings.activeModuleFocus;
+      const parsedV2Legacy = parseAndValidateBackup(JSON.stringify(v2Legacy));
+      expect(parsedV2Legacy.ok).toBe(true);
+      if (parsedV2Legacy.ok) {
+        expect(parsedV2Legacy.payload.userSettings.activeModuleFocus).toBe("all");
+      }
+
+      // Legacy v1 backup WITHOUT patternAttempts and WITHOUT activeModuleFocus must validate & import cleanly
+      const v1Compat = JSON.parse(json) as {
+        schemaVersion: number;
+        patternAttempts?: unknown;
+        userSettings: Record<string, unknown>;
+      };
       v1Compat.schemaVersion = 1;
       delete v1Compat.patternAttempts;
-      expect(parseAndValidateBackup(JSON.stringify(v1Compat)).ok).toBe(true);
+      delete v1Compat.userSettings.activeModuleFocus;
+      const parsedV1 = parseAndValidateBackup(JSON.stringify(v1Compat));
+      expect(parsedV1.ok).toBe(true);
+      if (parsedV1.ok) {
+        expect(parsedV1.payload.userSettings.activeModuleFocus).toBe("all");
+      }
+
+      const restoredV1 = await importValidatedBackup(repo, JSON.stringify(v1Compat));
+      expect(restoredV1.ok).toBe(true);
+      if (restoredV1.ok) {
+        expect(restoredV1.state.userSettings.activeModuleFocus).toBe("all");
+        expect(restoredV1.state.patternAttempts).toHaveLength(0);
+      }
 
       // Reject malformed / invalid schema without touching DB
       const badImport = await importValidatedBackup(repo, '{"schemaVersion":99,"cards":"bad"}');
       expect(badImport.ok).toBe(false);
 
-      // Reset & restore backup atomically
+      // Reset & restore full v2 backup atomically (including activeModuleFocus: 4)
       await repo.resetAllProgress();
       const afterReset = await repo.getAllState();
       expect(afterReset.reviewLogs).toHaveLength(0);
       expect(afterReset.extractedChunks).toHaveLength(0);
+      expect(afterReset.userSettings.activeModuleFocus).toBe("all");
 
       const restored = await importValidatedBackup(repo, json);
       expect(restored.ok).toBe(true);
@@ -144,6 +278,7 @@ describe("Seed Curriculum Integrity & Local-First IndexedDB Persistence", () => 
         expect(restored.state.reviewLogs).toHaveLength(1);
         expect(restored.state.extractedChunks).toHaveLength(1);
         expect(restored.state.patternAttempts).toHaveLength(1);
+        expect(restored.state.userSettings.activeModuleFocus).toBe(4);
       }
     } finally {
       await repo.close();

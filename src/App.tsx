@@ -2,12 +2,16 @@ import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { closeModal, openModal, type ColorScheme, type ThemeId } from "devand-ui";
 import { KeyboardShortcutsDialog } from "./components/layout/KeyboardShortcutsDialog";
 import { TodayDashboard, type AppRoute } from "./components/layout/TodayDashboard";
+import type { ActiveModuleFocus, StudyModuleNumber } from "./data/schemas";
 import { useDevandTheme, useDevandToasts } from "./hooks/useDevandUI";
 import { useLearningStore } from "./hooks/useLearningStore";
 import { audioPlayer } from "./services/audio/audioPlayer";
 
 const OnboardingView = lazy(() =>
   import("./components/onboarding/OnboardingView").then((m) => ({ default: m.OnboardingView })),
+);
+const LevelsRoadmapView = lazy(() =>
+  import("./components/roadmap/LevelsRoadmapView").then((m) => ({ default: m.LevelsRoadmapView })),
 );
 const ToneLabView = lazy(() =>
   import("./components/tone-lab/ToneLabView").then((m) => ({ default: m.ToneLabView })),
@@ -32,6 +36,7 @@ const MetricsView = lazy(() =>
 
 const ROUTE_TITLES: Record<AppRoute, string> = {
   today: "Hoy · Protocolo Diario | C Mandarín",
+  roadmap: "Ruta de Niveles (M0–M5 · A2) | C Mandarín",
   tones: "Laboratorio de Tonos HVPT | C Mandarín",
   characters: "Componentes y Hanzi | C Mandarín",
   srs: "SRS Multimodal (FSRS-6) | C Mandarín",
@@ -45,6 +50,13 @@ export function App() {
   const { notify } = useDevandToasts();
   const [route, setRoute] = useState<AppRoute>("today");
   const [forceOnboarding, setForceOnboarding] = useState(false);
+  const [charactersInitialModule, setCharactersInitialModule] = useState<
+    "all" | StudyModuleNumber
+  >("all");
+  const [dialoguesInitialModule, setDialoguesInitialModule] = useState<
+    "all" | StudyModuleNumber
+  >("all");
+  const [srsInitialFragileMode, setSrsInitialFragileMode] = useState(false);
   const shortcutsDialogRef = useRef<HTMLDialogElement | null>(null);
 
   const isNightSession = route === "night";
@@ -91,8 +103,43 @@ export function App() {
   const navigate = (next: AppRoute) => {
     audioPlayer.stop();
     setForceOnboarding(false);
+    if (next !== "srs") {
+      setSrsInitialFragileMode(false);
+    }
     setRoute(next);
     window.scrollTo({ top: 0, behavior: "auto" });
+  };
+
+  const handleChangeModuleFocus = async (focus: ActiveModuleFocus) => {
+    await store.updateSettings({ activeModuleFocus: focus });
+    notify(
+      focus === "all"
+        ? "Cola SRS en modo progresivo (M1→M5)."
+        : `Cola SRS enfocada en Módulo ${focus}.`,
+      "info",
+    );
+  };
+
+  const handleOpenModuleSrs = (modNum: StudyModuleNumber) => {
+    void store.updateSettings({ activeModuleFocus: modNum });
+    setSrsInitialFragileMode(false);
+    navigate("srs");
+    notify(`Cola SRS enfocada en Módulo ${modNum}.`, "info");
+  };
+
+  const handleOpenModuleCharacters = (modNum: StudyModuleNumber) => {
+    setCharactersInitialModule(modNum);
+    navigate("characters");
+  };
+
+  const handleOpenModuleDialogues = (modNum: StudyModuleNumber) => {
+    setDialoguesInitialModule(modNum);
+    navigate("dialogues");
+  };
+
+  const handleOpenFragileSrs = () => {
+    setSrsInitialFragileMode(true);
+    navigate("srs");
   };
 
   if (store.loading) {
@@ -163,6 +210,16 @@ export function App() {
                   <button
                     type="button"
                     className="c-nav-btn"
+                    aria-current={route === "roadmap" ? "page" : undefined}
+                    onClick={() => navigate("roadmap")}
+                  >
+                    Ruta
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className="c-nav-btn"
                     aria-current={route === "tones" ? "page" : undefined}
                     onClick={() => navigate("tones")}
                   >
@@ -184,7 +241,10 @@ export function App() {
                     type="button"
                     className="c-nav-btn"
                     aria-current={route === "srs" ? "page" : undefined}
-                    onClick={() => navigate("srs")}
+                    onClick={() => {
+                      setSrsInitialFragileMode(false);
+                      navigate("srs");
+                    }}
                   >
                     SRS
                     {store.dailyQueue.length > 0 && (
@@ -253,9 +313,8 @@ export function App() {
           {showOnboarding ? (
             <OnboardingView
               onComplete={() => {
-                setForceOnboarding(false);
                 void store.updateSettings({ onboardingCompleted: true });
-                setRoute("today");
+                navigate("today");
                 notify("Protocolo Nivel 0 listo. Empieza por el Laboratorio de Tonos.", "success");
               }}
             />
@@ -264,11 +323,27 @@ export function App() {
               metrics={store.metrics}
               todayProgress={store.todayProgress}
               weeklyActivity={store.weeklyActivity}
+              roadmapSummary={store.roadmapSummary}
+              activeModuleFocus={store.activeModuleFocus}
               dailyQueueCount={store.dailyQueue.length}
+              fragileCardsCount={store.fragileCardsCount}
               nightQueueCount={store.nightQueue.length}
               extractedChunksCount={store.state.extractedChunks.length}
               onNavigate={navigate}
+              onOpenFragileSrs={handleOpenFragileSrs}
               onReplayOnboarding={() => setForceOnboarding(true)}
+            />
+          ) : route === "roadmap" ? (
+            <LevelsRoadmapView
+              levelsProgress={store.levelsProgress}
+              roadmapSummary={store.roadmapSummary}
+              activeModuleFocus={store.activeModuleFocus}
+              playbackRate={userSettings.playbackRate}
+              onChangeModuleFocus={handleChangeModuleFocus}
+              onNavigate={navigate}
+              onOpenModuleSrs={handleOpenModuleSrs}
+              onOpenModuleCharacters={handleOpenModuleCharacters}
+              onOpenModuleDialogues={handleOpenModuleDialogues}
             />
           ) : route === "tones" ? (
             <ToneLabView
@@ -281,14 +356,20 @@ export function App() {
             <CharactersView
               cards={store.state.cards}
               playbackRate={userSettings.playbackRate}
+              initialModuleFilter={charactersInitialModule}
             />
           ) : route === "srs" ? (
             <SrsSessionView
               queue={store.dailyQueue}
+              fragileQueue={store.fragileQueue}
+              fragileCardsCount={store.fragileCardsCount}
+              activeModuleFocus={store.activeModuleFocus}
+              initialFragileMode={srsInitialFragileMode}
               extractedChunks={store.state.extractedChunks}
               desiredRetention={userSettings.desiredRetention}
               playbackRate={userSettings.playbackRate}
               canUndo={store.canUndoDailyReview}
+              onChangeModuleFocus={handleChangeModuleFocus}
               onSubmitReview={async (card, rating) => {
                 await store.submitSrsReview(card, rating, "daily");
               }}
@@ -302,6 +383,7 @@ export function App() {
               extractedChunks={store.state.extractedChunks}
               patternMastery={store.patternMastery}
               playbackRate={userSettings.playbackRate}
+              initialModuleFilter={dialoguesInitialModule}
               onChangeRate={(rate) => void store.updateSettings({ playbackRate: rate })}
               onRecordPatternAttempt={store.recordPatternAttempt}
               onExtractChunk={store.extractChunkToSrs}

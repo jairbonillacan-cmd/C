@@ -1,11 +1,13 @@
 import {
-  MODULE1_COMPONENTS,
-  MODULE1_DIALOGUES,
-  MODULE1_GRAMMAR_PATTERNS,
-  MODULE1_LEXEMES,
-  QUICK_READINGS,
+  ALL_COMPONENTS,
+  ALL_DIALOGUES,
+  ALL_GRAMMAR_PATTERNS,
+  ALL_LEXEMES,
+  ALL_QUICK_READINGS,
   TONE_PAIR_DRILLS,
 } from "../../data/curriculumIndex";
+import type { ActiveModuleFocus } from "../../data/schemas";
+import type { OverallBasicRoadmapSummary } from "../../domain/curriculum/levelRoadmap";
 import type {
   LearningMetricsSnapshot,
   TodaySessionProgress,
@@ -14,6 +16,7 @@ import type { WeeklyDayActivity } from "../../domain/metrics/skillRadar";
 
 export type AppRoute =
   | "today"
+  | "roadmap"
   | "tones"
   | "characters"
   | "srs"
@@ -25,10 +28,14 @@ interface TodayDashboardProps {
   metrics: LearningMetricsSnapshot;
   todayProgress: TodaySessionProgress;
   weeklyActivity: readonly WeeklyDayActivity[];
+  roadmapSummary?: OverallBasicRoadmapSummary;
+  activeModuleFocus?: ActiveModuleFocus;
   dailyQueueCount: number;
+  fragileCardsCount?: number;
   nightQueueCount: number;
   extractedChunksCount: number;
   onNavigate: (route: AppRoute) => void;
+  onOpenFragileSrs?: () => void;
   onReplayOnboarding: () => void;
 }
 
@@ -36,27 +43,44 @@ export function TodayDashboard({
   metrics,
   todayProgress,
   weeklyActivity,
+  roadmapSummary,
+  activeModuleFocus = "all",
   dailyQueueCount,
+  fragileCardsCount = 0,
   nightQueueCount,
   extractedChunksCount,
   onNavigate,
+  onOpenFragileSrs,
   onReplayOnboarding,
 }: TodayDashboardProps) {
   const toneAcc = metrics.toneSummary.overallAccuracy;
   const sessionPct = Math.round(
     (todayProgress.completedBlocksCount / todayProgress.totalBlocksCount) * 100,
   );
+  const activeLevel = roadmapSummary?.recommendedLevel;
 
   return (
     <section className="simple-container direction-column gap-24">
       <div className="content-box border-hairline padding-24 gap-12">
         <div className="simple-container justify-between align-start flex-wrap gap-12">
           <div>
-            <span className="label-medium primary-text">PROTOCOLO DIARIO · 30–40 MIN</span>
+            <div className="simple-container gap-8 flex-wrap align-center">
+              <span className="label-medium primary-text">PROTOCOLO DIARIO · 30–40 MIN</span>
+              {activeLevel && (
+                <span className="c-role-pill c-role-pill--semantic">
+                  {activeLevel.level.code} · {activeLevel.level.titleEs} ({activeLevel.overallPercent}%)
+                </span>
+              )}
+              {activeModuleFocus !== "all" && (
+                <span className="c-role-pill c-role-pill--phonetic">
+                  Foco SRS: M{activeModuleFocus}
+                </span>
+              )}
+            </div>
             <h1 className="headline-medium">Tu sesión estructurada de hoy</h1>
             <p className="body-medium on-surface-variant-text" style={{ margin: "4px 0 0" }}>
               Orden neurocognitivo recomendado: <strong>oído → forma → recuperación → comprensión</strong>.
-              Sin rachas artificiales; avanza con foco sereno.
+              Sin rachas artificiales; avanza con foco sereno de Nivel 0 hasta Básico A2.
             </p>
           </div>
           <div className="simple-container gap-8 flex-wrap">
@@ -66,6 +90,20 @@ export function TodayDashboard({
               onClick={() => onNavigate(todayProgress.recommendedRoute)}
             >
               {todayProgress.recommendedLabelEs} →
+            </button>
+            <button
+              type="button"
+              className="style-6 rounded"
+              onClick={() => onNavigate("roadmap")}
+            >
+              Ver Ruta de Niveles (M0–M5)
+            </button>
+            <button
+              type="button"
+              className="style-6 rounded"
+              onClick={() => (onOpenFragileSrs ? onOpenFragileSrs() : onNavigate("srs"))}
+            >
+              Reforzar frágiles{fragileCardsCount > 0 ? ` (${fragileCardsCount})` : ""}
             </button>
             <button type="button" className="style-6 rounded" onClick={onReplayOnboarding}>
               Repasar los 5 tonos base
@@ -155,7 +193,7 @@ export function TodayDashboard({
             <span className="label-small primary-text">PASO 2 · 8–10 MIN</span>
             <strong className="title-medium">Componentes y Hanzi</strong>
             <span className="body-small on-surface-variant-text">
-              {MODULE1_COMPONENTS.length} bloques → {MODULE1_LEXEMES.length} palabras + confusables VWFA.
+              {ALL_COMPONENTS.length} bloques → {ALL_LEXEMES.length} palabras (M1–M5) + confusables VWFA.
             </span>
             <span className="label-small tabular-nums" style={{ marginTop: "auto" }}>
               Independencia pinyin: {metrics.pinyinIndependence.independentPercent}% →
@@ -172,7 +210,8 @@ export function TodayDashboard({
             </span>
             <strong className="title-medium">SRS Multimodal (FSRS-6)</strong>
             <span className="body-small on-surface-variant-text">
-              Tarjetas audio-first, <em>cloze</em> contextual y <em>progressive fading</em>.
+              Tarjetas audio-first, <em>cloze</em> contextual y <em>progressive fading</em>{" "}
+              {activeModuleFocus === "all" ? "(M1→M5)" : `(Foco M${activeModuleFocus})`}.
             </span>
             <span className="label-small tabular-nums" style={{ marginTop: "auto", color: "var(--c-tone-2)" }}>
               {dailyQueueCount > 0
@@ -191,7 +230,7 @@ export function TodayDashboard({
             </span>
             <strong className="title-medium">Diálogos, Lectura i+1 y Patrones</strong>
             <span className="body-small on-surface-variant-text">
-              {MODULE1_DIALOGUES.length} diálogos + {QUICK_READINGS.length} lecturas calibradas + {MODULE1_GRAMMAR_PATTERNS.length} patrones.
+              {ALL_DIALOGUES.length} diálogos + {ALL_QUICK_READINGS.length} lecturas calibradas + {ALL_GRAMMAR_PATTERNS.length} patrones.
             </span>
             <span className="label-small tabular-nums" style={{ marginTop: "auto" }}>
               {extractedChunksCount} chunks extraídos →

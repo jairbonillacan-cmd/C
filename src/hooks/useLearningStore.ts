@@ -1,9 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ALL_COMPONENTS,
+  ALL_DIALOGUES,
+  ALL_GRAMMAR_PATTERNS,
+  ALL_LEXEMES,
+  ALL_QUICK_READINGS,
+} from "../data/curriculumIndex";
 import type {
+  ActiveModuleFocus,
   ExtractedChunkRecord,
   PatternAttemptRecord,
   UserSettings,
 } from "../data/schemas";
+import {
+  computeBasicLevelsProgress,
+  computeOverallBasicRoadmapSummary,
+  getComponentModuleNumber,
+  getLexemeModuleNumber,
+} from "../domain/curriculum/levelRoadmap";
 import {
   computeLearningMetrics,
   computeTodaySessionProgress,
@@ -15,7 +29,11 @@ import {
   computeWeeklyActivityStrip,
 } from "../domain/metrics/skillRadar";
 import type { ToneTrialRecord } from "../domain/phonology/tonePairs";
-import { buildInterleavedQueue } from "../domain/srs/interleaver";
+import {
+  buildFragileReinforcementQueue,
+  buildInterleavedQueue,
+  isFragileCard,
+} from "../domain/srs/interleaver";
 import { selectNightConsolidationQueue } from "../domain/srs/nightMode";
 import {
   createNewSrsCard,
@@ -35,6 +53,22 @@ interface UndoReviewEntry {
   previousCard: SrsCardRecord;
   clientEventId: string;
   sessionType: SrsSessionType;
+}
+
+function buildAllowedItemIdsForFocus(focus: ActiveModuleFocus): Set<string> | undefined {
+  if (focus === "all") return undefined;
+  const ids = new Set<string>();
+  for (const lex of ALL_LEXEMES) {
+    if (getLexemeModuleNumber(lex) === focus) {
+      ids.add(lex.id);
+    }
+  }
+  for (const comp of ALL_COMPONENTS) {
+    if (getComponentModuleNumber(comp) === focus) {
+      ids.add(comp.id);
+    }
+  }
+  return ids;
 }
 
 export function useLearningStore() {
@@ -259,6 +293,14 @@ export function useLearningStore() {
     setState(fresh);
   }, []);
 
+  const activeModuleFocus: ActiveModuleFocus =
+    state?.userSettings.activeModuleFocus ?? "all";
+
+  const allowedModuleItemIds = useMemo(
+    () => buildAllowedItemIdsForFocus(activeModuleFocus),
+    [activeModuleFocus],
+  );
+
   const metrics = useMemo(() => {
     if (!state) return null;
     return computeLearningMetrics({
@@ -269,12 +311,49 @@ export function useLearningStore() {
     });
   }, [state]);
 
+  const levelsProgress = useMemo(() => {
+    if (!state) return [];
+    return computeBasicLevelsProgress({
+      cards: state.cards,
+      toneTrials: state.toneTrials,
+      patternAttempts: state.patternAttempts,
+      extractedChunks: state.extractedChunks,
+      components: ALL_COMPONENTS,
+      lexemes: ALL_LEXEMES,
+      dialogues: ALL_DIALOGUES,
+      quickReadings: ALL_QUICK_READINGS,
+      patterns: ALL_GRAMMAR_PATTERNS,
+    });
+  }, [state]);
+
+  const roadmapSummary = useMemo(
+    () => computeOverallBasicRoadmapSummary(levelsProgress),
+    [levelsProgress],
+  );
+
   const dailyQueue = useMemo(() => {
     if (!state) return [];
     return buildInterleavedQueue(state.cards, {
       maxNewPerSession: state.userSettings.maxNewPerSession ?? 5,
+      allowedItemIds: allowedModuleItemIds,
     });
+  }, [allowedModuleItemIds, state]);
+
+  const fragileCardsCount = useMemo(() => {
+    if (!state) return 0;
+    return state.cards.filter(isFragileCard).length;
   }, [state]);
+
+  const fragileQueue = useMemo(() => {
+    if (!state) return [];
+    const scoped = buildFragileReinforcementQueue(state.cards, {
+      allowedItemIds: allowedModuleItemIds,
+    });
+    if (scoped.length > 0 || !allowedModuleItemIds) {
+      return scoped;
+    }
+    return buildFragileReinforcementQueue(state.cards);
+  }, [allowedModuleItemIds, state]);
 
   const nightQueue = useMemo(() => {
     if (!state) return [];
@@ -327,6 +406,11 @@ export function useLearningStore() {
     loading,
     errorEs,
     metrics,
+    levelsProgress,
+    roadmapSummary,
+    activeModuleFocus,
+    fragileCardsCount,
+    fragileQueue,
     todayProgress,
     skillRadar,
     weeklyActivity,

@@ -96,6 +96,10 @@
     );
   }
 
+  .c-app-shell[data-study-mode="roadmap"] {
+    --c-mode-wash: var(--c-tone-1);
+  }
+
   .c-app-shell[data-study-mode="tones"] {
     --c-mode-wash: var(--c-tone-3);
   }
@@ -791,5 +795,128 @@
   :where(button, a, input, select, [tabindex]):focus-visible {
     outline: 2px solid var(--md-sys-color-primary);
     outline-offset: 2px;
+  }
+
+  /* Barra de progreso nativa <progress> (Modern Web Guidance) */
+  progress.c-progress {
+    appearance: none;
+    border: 0 solid;
+    overflow: clip;
+    display: block;
+    inline-size: 100%;
+    block-size: 8px;
+    --progress-bar-radius: 999px;
+    border-radius: var(--progress-bar-radius);
+    background: var(--md-sys-color-surface-container-high);
+  }
+
+  progress.c-progress--lg {
+    block-size: 12px;
+  }
+
+  progress.c-progress::-webkit-progress-bar {
+    background: transparent;
+  }
+
+  progress.c-progress::-webkit-progress-value {
+    background: var(--c-tone-2);
+    border-radius: var(--progress-bar-radius);
+    transition: inline-size 260ms var(--ease-out);
+  }
+
+  progress.c-progress::-moz-progress-bar {
+    background: var(--c-tone-2);
+    border-radius: var(--progress-bar-radius);
+    transition: inline-size 260ms var(--ease-out);
+  }
+
+  /* Ruta de Niveles (M0–M5) */
+  .c-roadmap-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .c-roadmap-item {
+    min-inline-size: 0;
+  }
+
+  .c-roadmap-card--recommended {
+    border-color: color-mix(in oklab, var(--md-sys-color-primary) 55%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--md-sys-color-primary) 35%, transparent) inset;
+  }
+
+  .c-module-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 36px;
+    block-size: 26px;
+    padding-inline: 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .c-status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .c-status-pill--mastered {
+    background: color-mix(in oklab, var(--c-tone-2) 18%, transparent);
+    color: var(--c-tone-2);
+  }
+
+  .c-status-pill--in-progress {
+    background: color-mix(in oklab, var(--c-tone-1) 18%, transparent);
+    color: var(--c-tone-1);
+  }
+
+  .c-status-pill--ready {
+    background: color-mix(in oklab, var(--c-tone-3) 18%, transparent);
+    color: var(--c-tone-3);
+  }
+
+  .c-status-pill--upcoming {
+    background: var(--md-sys-color-surface-container-high);
+    color: var(--md-sys-color-on-surface-variant);
+  }
+
+  .c-roadmap-metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 10px;
+  }
+
+  .c-roadmap-outcomes {
+    margin: 0;
+    padding-inline-start: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .c-checkpoint-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  @media (max-width: 520px) {
+    .c-checkpoint-options {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 }

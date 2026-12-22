@@ -4,7 +4,7 @@ import {
   pickNextHvptSpeaker,
   type SpeakerProfile,
 } from "../../data/audioManifest";
-import { SPANISH_PHONOLOGY_NOTES, TONE_PAIR_DRILLS } from "../../data/module0-phonetics";
+import { SPANISH_PHONOLOGY_NOTES, TONE_PAIR_DRILLS } from "../../data/curriculumIndex";
 import type { TonePairDrill } from "../../data/schemas";
 import { computeContourSimilarity } from "../../domain/phonology/pitchDsp";
 import { samplePhraseContour } from "../../domain/phonology/toneContours";
@@ -325,7 +325,7 @@ export function ToneLabView({
                   type="button"
                   className={
                     mode === m.id
-                      ? "style-2 rounded primary-container on-primary-container-text"
+                      ? "style-7 primary-container on-primary-container-text rounded"
                       : "style-6 rounded"
                   }
                   onClick={() => {
