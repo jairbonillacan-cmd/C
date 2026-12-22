@@ -1,8 +1,8 @@
 import type { ComponentEntry } from "./schemas";
 
 /**
- * 18 high-frequency productive components (radicals & phonetic bases)
- * powering the VWFA chunking foundation of Module 1.
+ * 24 high-frequency productive components (18 Module 1 + 6 Module 2 radicals & phonetic bases)
+ * powering the VWFA chunking foundation.
  */
 export const MODULE1_COMPONENTS: readonly ComponentEntry[] = [
   {
@@ -238,5 +238,84 @@ export const MODULE1_COMPONENTS: readonly ComponentEntry[] = [
     radicalCode: "R42",
     visualConfusables: ["少", "水"],
     traceGlyph: "小",
+  },
+  // 6 additional productive Module 2 components (24 total)
+  {
+    id: "comp-tu",
+    glyph: "土",
+    variants: [],
+    nameEs: "Tierra / Suelo",
+    meaningEs: "tierra, lugar, estar ubicado",
+    mnemonicEs: "Una cruz sobre el suelo; aparece en 在 (estar en), 坐 (sentarse) y 去 (ir).",
+    roleHint: "semantic",
+    strokeCount: 3,
+    radicalCode: "R32",
+    visualConfusables: ["十", "士", "干"],
+    traceGlyph: "土",
+  },
+  {
+    id: "comp-tian",
+    glyph: "田",
+    variants: [],
+    nameEs: "Campo / Cuadrícula",
+    meaningEs: "campo cultivado, electricidad/red",
+    mnemonicEs: "Un cuadrado dividido en cuatro parcelas; base visual de 电 (teléfono/computadora) y 果 (fruta).",
+    roleHint: "semantic",
+    strokeCount: 5,
+    radicalCode: "R102",
+    visualConfusables: ["日", "由", "甲"],
+    traceGlyph: "田",
+  },
+  {
+    id: "comp-mu-eye",
+    glyph: "目",
+    variants: [],
+    nameEs: "Ojo",
+    meaningEs: "ojo, ver, observar",
+    mnemonicEs: "Un ojo vertical con dos líneas interiores (una más que 日); forma la base de 看 (mirar) y 想 (pensar).",
+    roleHint: "semantic",
+    strokeCount: 5,
+    radicalCode: "R109",
+    visualConfusables: ["日", "月", "自"],
+    traceGlyph: "目",
+  },
+  {
+    id: "comp-shan",
+    glyph: "山",
+    variants: [],
+    nameEs: "Montaña",
+    meaningEs: "montaña, altura, relieve",
+    mnemonicEs: "Tres picos montañosos erguidos; aparece en 岁 (años de edad) y nombres de ciudades.",
+    roleHint: "semantic",
+    strokeCount: 3,
+    radicalCode: "R46",
+    visualConfusables: ["出", "小"],
+    traceGlyph: "山",
+  },
+  {
+    id: "comp-er",
+    glyph: "耳",
+    variants: [],
+    nameEs: "Oído / Oreja",
+    meaningEs: "oreja, escuchar, percibir",
+    mnemonicEs: "Contorno esquemático de una oreja; clave en verbos auditivos y sociales.",
+    roleHint: "semantic",
+    strokeCount: 6,
+    radicalCode: "R128",
+    visualConfusables: ["目", "取"],
+    traceGlyph: "耳",
+  },
+  {
+    id: "comp-che",
+    glyph: "车",
+    variants: [],
+    nameEs: "Vehículo / Rueda",
+    meaningEs: "vehículo, transporte, girar",
+    mnemonicEs: "Eje y ruedas simplificados; desbloquea 汽车 (coche), 火车 (tren) y 公交车 (autobús).",
+    roleHint: "semantic",
+    strokeCount: 4,
+    radicalCode: "R159",
+    visualConfusables: ["东", "连"],
+    traceGlyph: "车",
   },
 ];

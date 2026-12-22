@@ -32,17 +32,18 @@ import {
   type PitchTrackerState,
 } from "../../services/audio/pitchTracker";
 import { SegmentedProgressBar } from "../layout/SegmentedProgressBar";
+import { PinyinSoundboard } from "./PinyinSoundboard";
 import { SandhiSimulator } from "./SandhiSimulator";
 import { SpanishMinimalPairsDrill } from "./SpanishMinimalPairsDrill";
 import { ToneContourCanvas } from "./ToneContourCanvas";
 
 interface ToneLabViewProps {
   trials: readonly ToneTrialRecord[];
-  playbackRate: 0.8 | 1;
+  playbackRate: 0.8 | 1 | 1.15;
   onRecordTrial: (
     trial: Omit<ToneTrialRecord, "id" | "clientEventId" | "createdAt">,
   ) => Promise<void>;
-  onChangeRate: (rate: 0.8 | 1) => void;
+  onChangeRate: (rate: 0.8 | 1 | 1.15) => void;
 }
 
 const MODE_LABELS: Array<{ id: ToneLabMode; label: string }> = [
@@ -341,7 +342,9 @@ export function ToneLabView({
               <button
                 type="button"
                 className="style-6 rounded"
-                onClick={() => onChangeRate(playbackRate === 1 ? 0.8 : 1)}
+                onClick={() =>
+                  onChangeRate(playbackRate === 0.8 ? 1 : playbackRate === 1 ? 1.15 : 0.8)
+                }
                 aria-label="Cambiar velocidad de reproducción"
               >
                 Velocidad: {playbackRate}×
@@ -690,6 +693,7 @@ export function ToneLabView({
       {activeSubTab === "spanish" && (
         <div className="simple-container direction-column gap-16">
           <SpanishMinimalPairsDrill speakerId={speaker.id} playbackRate={playbackRate} />
+          <PinyinSoundboard speakerId={speaker.id} playbackRate={playbackRate} />
           <div className="c-grid-2">
             {SPANISH_PHONOLOGY_NOTES.map((note) => (
               <article key={note.id} className="content-box border-hairline padding-24 gap-12">

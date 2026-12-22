@@ -4,6 +4,7 @@ import {
   COMPONENT_BY_ID,
   LEXEME_BY_ID,
   MODULE1_DIALOGUES,
+  MODULE1_GRAMMAR_PATTERNS,
 } from "../../data/curriculumIndex";
 import type { ExtractedChunkRecord, MicroDialogue } from "../../data/schemas";
 import { getItemFadingLevel } from "../../domain/metrics/learningMetrics";
@@ -25,8 +26,8 @@ interface DialoguesViewProps {
   cards: readonly SrsCardRecord[];
   extractedChunks: readonly ExtractedChunkRecord[];
   patternMastery: Readonly<Record<string, PatternMasteryStat>>;
-  playbackRate: 0.8 | 1;
-  onChangeRate: (rate: 0.8 | 1) => void;
+  playbackRate: 0.8 | 1 | 1.15;
+  onChangeRate: (rate: 0.8 | 1 | 1.15) => void;
   onRecordPatternAttempt: (attempt: {
     patternId: string;
     exerciseId: string;
@@ -205,7 +206,9 @@ export function DialoguesView({
           <button
             type="button"
             className="style-6 rounded"
-            onClick={() => onChangeRate(playbackRate === 1 ? 0.8 : 1)}
+            onClick={() =>
+              onChangeRate(playbackRate === 0.8 ? 1 : playbackRate === 1 ? 1.15 : 0.8)
+            }
           >
             Velocidad: {playbackRate}×
           </button>
@@ -235,7 +238,7 @@ export function DialoguesView({
           }
           onClick={() => setSectionTab("dialogues")}
         >
-          Microdiálogos (5)
+          Microdiálogos ({MODULE1_DIALOGUES.length})
         </button>
         <button
           type="button"
@@ -261,7 +264,7 @@ export function DialoguesView({
           }
           onClick={() => setSectionTab("patterns")}
         >
-          Patrones (6)
+          Patrones ({MODULE1_GRAMMAR_PATTERNS.length})
         </button>
       </div>
 

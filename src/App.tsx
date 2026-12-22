@@ -321,6 +321,7 @@ export function App() {
             <MetricsView
               metrics={store.metrics}
               skillRadar={store.skillRadar}
+              upcomingForecast={store.upcomingForecast}
               settings={userSettings}
               onUpdateSettings={store.updateSettings}
               onExportBackup={store.exportBackupJson}

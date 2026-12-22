@@ -5,7 +5,7 @@ import { audioPlayer } from "../../services/audio/audioPlayer";
 
 interface SpanishMinimalPairsDrillProps {
   speakerId: string;
-  playbackRate: 0.8 | 1;
+  playbackRate: 0.8 | 1 | 1.15;
 }
 
 export function SpanishMinimalPairsDrill({

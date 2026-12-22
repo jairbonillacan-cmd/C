@@ -13,6 +13,7 @@ interface HanziTraceCanvasProps {
 export function HanziTraceCanvas({ character, onComplete }: HanziTraceCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const writerRef = useRef<HanziWriter | null>(null);
+  const [memoryMode, setMemoryMode] = useState(false);
   const [statusEs, setStatusEs] = useState("Pulsa «Animar» o traza con el ratón/dedo siguiendo el orden.");
   const [strokesDone, setStrokesDone] = useState(0);
 
@@ -21,7 +22,11 @@ export function HanziTraceCanvas({ character, onComplete }: HanziTraceCanvasProp
     if (!el) return;
     el.replaceChildren();
     setStrokesDone(0);
-    setStatusEs("Traza sobre la silueta guía (1–2 repeticiones son suficientes para anclar la forma).");
+    setStatusEs(
+      memoryMode
+        ? "Modo memoria activa (sin silueta): recuerda el orden de trazos desde cero."
+        : "Traza sobre la silueta guía (1–2 repeticiones son suficientes para anclar la forma).",
+    );
 
     const isDark = document.documentElement.dataset.scheme === "dark";
     const strokeColor = isDark ? "#f4f4f8" : "#18181b";
@@ -32,14 +37,14 @@ export function HanziTraceCanvas({ character, onComplete }: HanziTraceCanvasProp
       width: 204,
       height: 204,
       padding: 12,
-      showOutline: true,
+      showOutline: !memoryMode,
       showCharacter: false,
       strokeColor,
       outlineColor,
       radicalColor,
       drawingColor: "#38bdf8",
       drawingWidth: 16,
-      showHintAfterMisses: 2,
+      showHintAfterMisses: memoryMode ? 1 : 2,
       highlightOnComplete: true,
       charDataLoader: async (char) => {
         const res = await fetch(`/hanzi-data/${encodeURIComponent(char)}.json`);
@@ -70,7 +75,7 @@ export function HanziTraceCanvas({ character, onComplete }: HanziTraceCanvasProp
       writerRef.current = null;
       el.replaceChildren();
     };
-  }, [character, onComplete]);
+  }, [character, memoryMode, onComplete]);
 
   const handleAnimate = () => {
     setStatusEs("Observa la secuencia de trazos...");
@@ -101,6 +106,17 @@ export function HanziTraceCanvas({ character, onComplete }: HanziTraceCanvasProp
       <div className="simple-container gap-8 flex-wrap justify-center">
         <button type="button" className="style-6 rounded" onClick={handleAnimate}>
           Ver animación
+        </button>
+        <button
+          type="button"
+          className={
+            memoryMode
+              ? "style-7 primary-container on-primary-container-text rounded"
+              : "style-6 rounded"
+          }
+          onClick={() => setMemoryMode((m) => !m)}
+        >
+          {memoryMode ? "Silueta oculta (memoria)" : "Probar sin silueta"}
         </button>
         <button type="button" className="style-6 rounded" onClick={handleRestart}>
           Repetir trazo

@@ -2,13 +2,15 @@ import { useRef, useState } from "react";
 import { closeModal, openModal, type ColorScheme, type ThemeId } from "devand-ui";
 import type { UserSettings } from "../../data/schemas";
 import type { LearningMetricsSnapshot } from "../../domain/metrics/learningMetrics";
-import type { SkillRadarAxis } from "../../domain/metrics/skillRadar";
+import type { FsrsForecastDay, SkillRadarAxis } from "../../domain/metrics/skillRadar";
 import { useAccessibleDialogRef } from "../../hooks/useDevandUI";
+import { audioPlayer } from "../../services/audio/audioPlayer";
 import { SkillRadarChart } from "./SkillRadarChart";
 
 interface MetricsViewProps {
   metrics: LearningMetricsSnapshot;
   skillRadar: readonly SkillRadarAxis[];
+  upcomingForecast: readonly FsrsForecastDay[];
   settings: UserSettings;
   onUpdateSettings: (patch: Partial<UserSettings>) => Promise<void>;
   onExportBackup: () => string;
@@ -28,6 +30,7 @@ const CURATED_THEMES: Array<{ id: ThemeId; label: string }> = [
 export function MetricsView({
   metrics,
   skillRadar,
+  upcomingForecast,
   settings,
   onUpdateSettings,
   onExportBackup,
@@ -83,6 +86,9 @@ export function MetricsView({
   const pctL0 = pi.totalActiveItems > 0 ? (pi.level0FullCount / pi.totalActiveItems) * 100 : 100;
   const pctL1 = pi.totalActiveItems > 0 ? (pi.level1ToneOnlyCount / pi.totalActiveItems) * 100 : 0;
   const pctL2 = pi.totalActiveItems > 0 ? (pi.level2PureHanziCount / pi.totalActiveItems) * 100 : 0;
+  const maxForecast = Math.max(1, ...upcomingForecast.map((d) => d.dueCount));
+  const audioCaps = audioPlayer.getCapabilities();
+  const currentMaxNew = settings.maxNewPerSession ?? 5;
 
   return (
     <section className="simple-container direction-column gap-24">
@@ -145,17 +151,54 @@ export function MetricsView({
         </div>
       </div>
 
-      {/* Perfil multidimensional de 6 habilidades (inspirado en Lemma, 100% local) */}
-      <article className="content-box border-hairline padding-24 gap-16">
-        <div>
-          <span className="label-small primary-text">MAPA MULTIDIMENSIONAL DE COMPETENCIA</span>
-          <h2 className="title-large">Perfil de 6 habilidades neurocognitivas</h2>
-          <p className="body-small on-surface-variant-text" style={{ margin: "4px 0 0" }}>
-            Se recalibra automáticamente con cada ensayo tonal, tarjeta FSRS-6, chunk extraído y patrón gramatical.
-          </p>
-        </div>
-        <SkillRadarChart axes={skillRadar} />
-      </article>
+      {/* Perfil multidimensional de 6 habilidades + Pronóstico FSRS de 7 días */}
+      <div className="c-grid-2">
+        <article className="content-box border-hairline padding-24 gap-16">
+          <div>
+            <span className="label-small primary-text">MAPA MULTIDIMENSIONAL DE COMPETENCIA</span>
+            <h2 className="title-large">Perfil de 6 habilidades neurocognitivas</h2>
+            <p className="body-small on-surface-variant-text" style={{ margin: "4px 0 0" }}>
+              Se recalibra automáticamente con cada ensayo tonal, tarjeta FSRS-6, chunk extraído y patrón gramatical.
+            </p>
+          </div>
+          <SkillRadarChart axes={skillRadar} />
+        </article>
+
+        <article className="content-box border-hairline padding-24 gap-16">
+          <div>
+            <span className="label-small primary-text">CARGA COGNITIVA PROYECTADA</span>
+            <h2 className="title-large">Pronóstico de repasos FSRS-6 (7 días)</h2>
+            <p className="body-small on-surface-variant-text" style={{ margin: "4px 0 0" }}>
+              Tarjetas activas programadas para vencer en los próximos 7 días (sin contar tarjetas nuevas).
+            </p>
+          </div>
+
+          <div className="c-forecast-bars" role="img" aria-label="Pronóstico de repasos en los próximos 7 días">
+            {upcomingForecast.map((day) => {
+              const barPct = day.dueCount > 0 ? Math.max(14, Math.round((day.dueCount / maxForecast) * 100)) : 4;
+              return (
+                <div key={day.offsetDays} className="c-forecast-col">
+                  <span className="label-small tabular-nums">{day.dueCount}</span>
+                  <div
+                    className={`c-forecast-bar ${day.offsetDays === 0 ? "c-forecast-bar--today" : ""}`}
+                    style={{ blockSize: `${barPct}%` }}
+                  />
+                  <span className="label-small on-surface-variant-text">{day.labelEs}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="content-box surface-container padding-12 gap-4">
+            <span className="label-small primary-text">MOTOR DE AUDIO LOCAL (3 NIVELES)</span>
+            <p className="body-small on-surface-variant-text" style={{ margin: 0 }}>
+              {audioCaps.zhVoiceCount > 0
+                ? `${audioCaps.zhVoiceCount} voz(es) zh-CN detectadas en tu navegador + sintetizador F0 offline de respaldo.`
+                : "Sin voces zh-CN del sistema detectadas: usando sintetizador acústico F0 (contorno Chao 1–5) 100% offline."}
+            </p>
+          </div>
+        </article>
+      </div>
 
       {/* Desglose de Independencia del Pinyin y Confusiones Tonales */}
       <div className="c-grid-2">
@@ -293,6 +336,29 @@ export function MetricsView({
             />
             <span className="body-small on-surface-variant-text">
               90% ofrece el mejor equilibrio entre retención sólida y carga diaria baja.
+            </span>
+          </div>
+
+          <div className="simple-container direction-column gap-8">
+            <span className="label-medium">Tarjetas nuevas máximas por sesión SRS</span>
+            <div className="simple-container gap-8 flex-wrap" role="group" aria-label="Tarjetas nuevas por sesión">
+              {[3, 5, 8, 10].map((qty) => (
+                <button
+                  key={qty}
+                  type="button"
+                  className={
+                    currentMaxNew === qty
+                      ? "style-7 primary-container on-primary-container-text rounded"
+                      : "style-6 rounded"
+                  }
+                  onClick={() => void onUpdateSettings({ maxNewPerSession: qty })}
+                >
+                  {qty} nuevas
+                </button>
+              ))}
+            </div>
+            <span className="body-small on-surface-variant-text">
+              5 tarjetas/sesión mantiene la carga cognitiva óptima en las primeras semanas.
             </span>
           </div>
         </article>

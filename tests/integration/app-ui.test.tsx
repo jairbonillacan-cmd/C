@@ -29,15 +29,20 @@ describe("App End-to-End UI Flow (jsdom integration)", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Simulador Sandhi/i }));
     expect(await screen.findByRole("heading", { name: /Simulador de Tone Sandhi/i })).toBeInTheDocument();
 
-    // Check Spanish Minimal Pairs drill inside Guía Hispanohablantes
+    // Check Spanish Minimal Pairs drill + Pinyin Soundboard inside Guía Hispanohablantes
     fireEvent.click(screen.getByRole("tab", { name: /Guía Hispanohablantes/i }));
     expect(await screen.findByRole("heading", { name: /Contraste de Pares Mínimos/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Tabla Pinyin para Hispanohablantes/i })).toBeInTheDocument();
 
-    // 4. Characters & Components + Font invariance + Confusables VWFA
+    // 4. Characters & Components + Instant Search + Font invariance + Confusables VWFA
     fireEvent.click(screen.getByRole("button", { name: /^Caracteres$/i }));
     expect(
       await screen.findByRole("heading", { name: /Descomposición de Caracteres/i }),
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /60 Palabras derivadas/i }));
+    const searchInput = screen.getByRole("searchbox", { name: /Buscar palabra/i });
+    fireEvent.change(searchInput, { target: { value: "pingguo" } });
+    expect(screen.getByText(/Vocabulario núcleo \(1\/60\)/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Caligrafía/i }));
     fireEvent.click(screen.getByRole("tab", { name: /Confusables VWFA/i }));
     expect(await screen.findByRole("heading", { name: /Confusables visuales frecuentes/i })).toBeInTheDocument();
@@ -65,7 +70,7 @@ describe("App End-to-End UI Flow (jsdom integration)", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Lectura Rápida/i }));
     expect(await screen.findByRole("button", { name: /Seguir con audio/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: /Patrones/i }));
-    expect(await screen.findByRole("heading", { name: /6 Patrones núcleo/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /8 Patrones núcleo/i })).toBeInTheDocument();
 
     // 7. Night Consolidation Mode (now has 1 reviewed card from today!)
     fireEvent.click(screen.getByRole("button", { name: /^Noche/i }));
@@ -74,12 +79,13 @@ describe("App End-to-End UI Flow (jsdom integration)", () => {
       expect(screen.getByText(/Solo reactivación tranquila de hoy/i)).toBeInTheDocument();
     });
 
-    // 8. Real Learning Metrics + 6-Axis Skill Radar + Keyboard Shortcuts button
+    // 8. Real Learning Metrics + 6-Axis Skill Radar + 7-Day FSRS Forecast + Keyboard Shortcuts button
     fireEvent.click(screen.getByRole("button", { name: /^Métricas$/i }));
     expect(
       await screen.findByRole("heading", { name: /Métricas de Aprendizaje y Configuración/i }),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Perfil de 6 habilidades neurocognitivas/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Pronóstico de repasos FSRS-6/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Ver atajos de teclado/i })).toBeInTheDocument();
   });
 });

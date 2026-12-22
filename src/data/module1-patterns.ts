@@ -453,6 +453,208 @@ export const MODULE1_GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
       },
     ],
   },
+  {
+    id: "pat-zai",
+    formula: "S + 在 + Lugar + Verbo",
+    titleEs: "Acción en un lugar con 在 (Módulo 2)",
+    levelTag: "HSK 1 · Ubicación",
+    explanationEs: "El lugar donde ocurre la acción se coloca SIEMPRE antes del verbo principal, nunca al final.",
+    spanishTrapEs: "En español decimos «leo en casa»; en mandarín es obligatorio decir «yo + en casa + leer» (我在家看书).",
+    exercises: [
+      {
+        id: "pat-zai-1",
+        promptEs: "Construye: «Leo libros en casa.»",
+        targetHanzi: "我在家看书",
+        tokens: [
+          { id: "t1", hanzi: "我", syllables: [{ hanzi: "我", basePinyin: "wo", lexicalTone: 3 }], glossEs: "yo" },
+          {
+            id: "t2",
+            hanzi: "在家",
+            syllables: [
+              { hanzi: "在", basePinyin: "zai", lexicalTone: 4 },
+              { hanzi: "家", basePinyin: "jia", lexicalTone: 1 },
+            ],
+            glossEs: "en casa",
+          },
+          {
+            id: "t3",
+            hanzi: "看书",
+            syllables: [
+              { hanzi: "看", basePinyin: "kan", lexicalTone: 4 },
+              { hanzi: "书", basePinyin: "shu", lexicalTone: 1 },
+            ],
+            glossEs: "leer libros",
+          },
+        ],
+        noteEs: "Estructura de oro: Sujeto + 在 + Lugar + Acción.",
+      },
+      {
+        id: "pat-zai-2",
+        promptEs: "Construye: «Estudio chino en casa.»",
+        targetHanzi: "我在家学习中文",
+        tokens: [
+          { id: "t1", hanzi: "我", syllables: [{ hanzi: "我", basePinyin: "wo", lexicalTone: 3 }], glossEs: "yo" },
+          {
+            id: "t2",
+            hanzi: "在家",
+            syllables: [
+              { hanzi: "在", basePinyin: "zai", lexicalTone: 4 },
+              { hanzi: "家", basePinyin: "jia", lexicalTone: 1 },
+            ],
+            glossEs: "en casa",
+          },
+          {
+            id: "t3",
+            hanzi: "学习",
+            syllables: [
+              { hanzi: "学", basePinyin: "xue", lexicalTone: 2 },
+              { hanzi: "习", basePinyin: "xi", lexicalTone: 2 },
+            ],
+            glossEs: "estudiar",
+          },
+          {
+            id: "t4",
+            hanzi: "中文",
+            syllables: [
+              { hanzi: "中", basePinyin: "zhong", lexicalTone: 1 },
+              { hanzi: "文", basePinyin: "wen", lexicalTone: 2 },
+            ],
+            glossEs: "chino",
+          },
+        ],
+        noteEs: "Primero dónde (在家), luego qué haces (学习中文).",
+      },
+      {
+        id: "pat-zai-3",
+        promptEs: "Construye: «¿Estás en casa ahora?»",
+        targetHanzi: "你现在在家吗",
+        tokens: [
+          { id: "t1", hanzi: "你", syllables: [{ hanzi: "你", basePinyin: "ni", lexicalTone: 3 }], glossEs: "tú" },
+          {
+            id: "t2",
+            hanzi: "现在",
+            syllables: [
+              { hanzi: "现", basePinyin: "xian", lexicalTone: 4 },
+              { hanzi: "在", basePinyin: "zai", lexicalTone: 4 },
+            ],
+            glossEs: "ahora",
+          },
+          {
+            id: "t3",
+            hanzi: "在家",
+            syllables: [
+              { hanzi: "在", basePinyin: "zai", lexicalTone: 4 },
+              { hanzi: "家", basePinyin: "jia", lexicalTone: 1 },
+            ],
+            glossEs: "estar en casa",
+          },
+          { id: "t4", hanzi: "吗", syllables: [{ hanzi: "吗", basePinyin: "ma", lexicalTone: 0 }], glossEs: "¿...?" },
+        ],
+        noteEs: "Tiempo (现在) precede a ubicación (在家).",
+      },
+    ],
+  },
+  {
+    id: "pat-de",
+    formula: "Modificador + 的 + Sustantivo",
+    titleEs: "Posesión y pertenencia con 的 (Módulo 2)",
+    levelTag: "HSK 1 · Modificador",
+    explanationEs: "的 (tono neutro) conecta al poseedor o descriptor con el sustantivo principal, que va SIEMPRE al final.",
+    spanishTrapEs: "El orden se invierte respecto al español: «el teléfono de mí» → 我的电话; «té chino» → 中国茶.",
+    exercises: [
+      {
+        id: "pat-de-1",
+        promptEs: "Construye: «Este es mi teléfono.»",
+        targetHanzi: "这是我的电话",
+        tokens: [
+          {
+            id: "t1",
+            hanzi: "这是",
+            syllables: [
+              { hanzi: "这", basePinyin: "zhe", lexicalTone: 4 },
+              { hanzi: "是", basePinyin: "shi", lexicalTone: 4 },
+            ],
+            glossEs: "esto es",
+          },
+          {
+            id: "t2",
+            hanzi: "我的",
+            syllables: [
+              { hanzi: "我", basePinyin: "wo", lexicalTone: 3 },
+              { hanzi: "的", basePinyin: "de", lexicalTone: 0 },
+            ],
+            glossEs: "mi",
+          },
+          {
+            id: "t3",
+            hanzi: "电话",
+            syllables: [
+              { hanzi: "电", basePinyin: "dian", lexicalTone: 4 },
+              { hanzi: "话", basePinyin: "hua", lexicalTone: 4 },
+            ],
+            glossEs: "teléfono",
+          },
+        ],
+        noteEs: "的 siempre se pronuncia suave y breve (tono neutro).",
+      },
+      {
+        id: "pat-de-2",
+        promptEs: "Construye: «Me gusta el té chino.»",
+        targetHanzi: "我喜欢中国茶",
+        tokens: [
+          { id: "t1", hanzi: "我", syllables: [{ hanzi: "我", basePinyin: "wo", lexicalTone: 3, prosodicGroup: 0 }], glossEs: "yo" },
+          {
+            id: "t2",
+            hanzi: "喜欢",
+            syllables: [
+              { hanzi: "喜", basePinyin: "xi", lexicalTone: 3, prosodicGroup: 0 },
+              { hanzi: "欢", basePinyin: "huan", lexicalTone: 0 },
+            ],
+            glossEs: "gustar",
+          },
+          {
+            id: "t3",
+            hanzi: "中国",
+            syllables: [
+              { hanzi: "中", basePinyin: "zhong", lexicalTone: 1 },
+              { hanzi: "国", basePinyin: "guo", lexicalTone: 2 },
+            ],
+            glossEs: "China / chino",
+          },
+          { id: "t4", hanzi: "茶", syllables: [{ hanzi: "茶", basePinyin: "cha", lexicalTone: 2 }], glossEs: "té" },
+        ],
+        noteEs: "El descriptor (中国) antecede directamente al sustantivo (茶).",
+      },
+      {
+        id: "pat-de-3",
+        promptEs: "Construye: «Es un libro de mi profesora.»",
+        targetHanzi: "这是老师的书",
+        tokens: [
+          {
+            id: "t1",
+            hanzi: "这是",
+            syllables: [
+              { hanzi: "这", basePinyin: "zhe", lexicalTone: 4 },
+              { hanzi: "是", basePinyin: "shi", lexicalTone: 4 },
+            ],
+            glossEs: "este es",
+          },
+          {
+            id: "t2",
+            hanzi: "老师的",
+            syllables: [
+              { hanzi: "老", basePinyin: "lao", lexicalTone: 3 },
+              { hanzi: "师", basePinyin: "shi", lexicalTone: 1 },
+              { hanzi: "的", basePinyin: "de", lexicalTone: 0 },
+            ],
+            glossEs: "de la profesora",
+          },
+          { id: "t3", hanzi: "书", syllables: [{ hanzi: "书", basePinyin: "shu", lexicalTone: 1 }], glossEs: "libro" },
+        ],
+        noteEs: "El núcleo principal (书) cierra siempre la frase nominal.",
+      },
+    ],
+  },
 ];
 
 export interface QuickReadingChunk {
@@ -893,6 +1095,182 @@ export const QUICK_READINGS: readonly QuickReadingPassage[] = [
             extractable: true,
           },
           { text: "！", syllables: [], glossEs: "fin", extractable: false },
+        ],
+      },
+    ],
+  },
+  {
+    id: "qr-weekend-home",
+    titleEs: "Una mañana tranquila en casa",
+    topicEs: "Módulo 2 · Vida diaria",
+    estimatedMinutes: "~1.5 min",
+    voiceId: "zm_yunjian",
+    sentences: [
+      {
+        id: "qr4-s1",
+        translationEs: "Hoy por la mañana compro tres manzanas y regreso a casa.",
+        chunks: [
+          {
+            text: "今天",
+            lexemeId: "lex-jintian",
+            syllables: [
+              { hanzi: "今", basePinyin: "jin", lexicalTone: 1 },
+              { hanzi: "天", basePinyin: "tian", lexicalTone: 1 },
+            ],
+            glossEs: "hoy",
+            extractable: true,
+          },
+          {
+            text: "早上",
+            lexemeId: "lex-zaoshang",
+            syllables: [
+              { hanzi: "早", basePinyin: "zao", lexicalTone: 3 },
+              { hanzi: "上", basePinyin: "shang", lexicalTone: 0 },
+            ],
+            glossEs: "por la mañana",
+            extractable: true,
+          },
+          { text: "我", lexemeId: "lex-wo", syllables: [{ hanzi: "我", basePinyin: "wo", lexicalTone: 3, prosodicGroup: 0 }], glossEs: "yo", extractable: false },
+          { text: "买", lexemeId: "lex-mai", syllables: [{ hanzi: "买", basePinyin: "mai", lexicalTone: 3, prosodicGroup: 0 }], glossEs: "comprar", extractable: true },
+          {
+            text: "三个",
+            lexemeId: "lex-san",
+            syllables: [
+              { hanzi: "三", basePinyin: "san", lexicalTone: 1 },
+              { hanzi: "个", basePinyin: "ge", lexicalTone: 4 },
+            ],
+            glossEs: "tres (unidades)",
+            extractable: true,
+          },
+          {
+            text: "苹果",
+            lexemeId: "lex-pingguo",
+            syllables: [
+              { hanzi: "苹", basePinyin: "ping", lexicalTone: 2 },
+              { hanzi: "果", basePinyin: "guo", lexicalTone: 3 },
+            ],
+            glossEs: "manzanas",
+            extractable: true,
+          },
+          { text: "。", syllables: [], glossEs: "fin", extractable: false },
+        ],
+      },
+      {
+        id: "qr4-s2",
+        translationEs: "Ahora estoy en casa leyendo libros y bebiendo té chino.",
+        chunks: [
+          {
+            text: "现在",
+            lexemeId: "lex-xianzai",
+            syllables: [
+              { hanzi: "现", basePinyin: "xian", lexicalTone: 4 },
+              { hanzi: "在", basePinyin: "zai", lexicalTone: 4 },
+            ],
+            glossEs: "ahora",
+            extractable: true,
+          },
+          { text: "我", lexemeId: "lex-wo", syllables: [{ hanzi: "我", basePinyin: "wo", lexicalTone: 3 }], glossEs: "yo", extractable: false },
+          {
+            text: "在家",
+            lexemeId: "lex-zai",
+            syllables: [
+              { hanzi: "在", basePinyin: "zai", lexicalTone: 4 },
+              { hanzi: "家", basePinyin: "jia", lexicalTone: 1 },
+            ],
+            glossEs: "en casa",
+            extractable: true,
+          },
+          {
+            text: "看书",
+            lexemeId: "lex-shu",
+            syllables: [
+              { hanzi: "看", basePinyin: "kan", lexicalTone: 4 },
+              { hanzi: "书", basePinyin: "shu", lexicalTone: 1 },
+            ],
+            glossEs: "leer libros",
+            extractable: true,
+          },
+          { text: "，", syllables: [], glossEs: "pausa", extractable: false },
+          {
+            text: "喜欢",
+            lexemeId: "lex-xihuan",
+            syllables: [
+              { hanzi: "喜", basePinyin: "xi", lexicalTone: 3 },
+              { hanzi: "欢", basePinyin: "huan", lexicalTone: 0 },
+            ],
+            glossEs: "gustar",
+            extractable: true,
+          },
+          {
+            text: "喝",
+            lexemeId: "lex-he",
+            syllables: [{ hanzi: "喝", basePinyin: "he", lexicalTone: 1 }],
+            glossEs: "beber",
+            extractable: false,
+          },
+          {
+            text: "中国",
+            lexemeId: "lex-zhongguo",
+            syllables: [
+              { hanzi: "中", basePinyin: "zhong", lexicalTone: 1 },
+              { hanzi: "国", basePinyin: "guo", lexicalTone: 2 },
+            ],
+            glossEs: "China / chino",
+            extractable: true,
+          },
+          { text: "茶", lexemeId: "lex-cha", syllables: [{ hanzi: "茶", basePinyin: "cha", lexicalTone: 2 }], glossEs: "té", extractable: false },
+          { text: "。", syllables: [], glossEs: "fin", extractable: false },
+        ],
+      },
+      {
+        id: "qr4-s3",
+        translationEs: "Mi buen amigo viene a mi casa; estudiamos escribir caracteres juntos.",
+        chunks: [
+          {
+            text: "朋友",
+            lexemeId: "lex-pengyou",
+            syllables: [
+              { hanzi: "朋", basePinyin: "peng", lexicalTone: 2 },
+              { hanzi: "友", basePinyin: "you", lexicalTone: 0 },
+            ],
+            glossEs: "amigo",
+            extractable: false,
+          },
+          { text: "来", lexemeId: "lex-lai", syllables: [{ hanzi: "来", basePinyin: "lai", lexicalTone: 2 }], glossEs: "venir", extractable: true },
+          { text: "我", lexemeId: "lex-wo", syllables: [{ hanzi: "我", basePinyin: "wo", lexicalTone: 3 }], glossEs: "mi", extractable: false },
+          { text: "家", lexemeId: "lex-jia", syllables: [{ hanzi: "家", basePinyin: "jia", lexicalTone: 1 }], glossEs: "casa", extractable: true },
+          { text: "，", syllables: [], glossEs: "pausa", extractable: false },
+          {
+            text: "我们",
+            lexemeId: "lex-women",
+            syllables: [
+              { hanzi: "我", basePinyin: "wo", lexicalTone: 3 },
+              { hanzi: "们", basePinyin: "men", lexicalTone: 0 },
+            ],
+            glossEs: "nosotros",
+            extractable: false,
+          },
+          {
+            text: "一起",
+            syllables: [
+              { hanzi: "一", basePinyin: "yi", lexicalTone: 1 },
+              { hanzi: "起", basePinyin: "qi", lexicalTone: 3 },
+            ],
+            glossEs: "juntos (yì qǐ)",
+            extractable: true,
+          },
+          { text: "写", lexemeId: "lex-xie", syllables: [{ hanzi: "写", basePinyin: "xie", lexicalTone: 3 }], glossEs: "escribir", extractable: true },
+          {
+            text: "中文",
+            lexemeId: "lex-zhongwen",
+            syllables: [
+              { hanzi: "中", basePinyin: "zhong", lexicalTone: 1 },
+              { hanzi: "文", basePinyin: "wen", lexicalTone: 2 },
+            ],
+            glossEs: "chino",
+            extractable: false,
+          },
+          { text: "。", syllables: [], glossEs: "fin", extractable: false },
         ],
       },
     ],

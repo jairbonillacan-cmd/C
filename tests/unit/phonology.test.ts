@@ -98,11 +98,17 @@ describe("Tone Sandhi & Pinyin Diacritics", () => {
 });
 
 describe("HVPT 20 Tone Pairs Matrix & Adaptive Selector", () => {
-  it("covers all 20 Mandarin disyllabic tone combinations in seed drills", () => {
-    const covered = new Set(TONE_PAIR_DRILLS.map((d) => d.pairKey));
+  it("covers all 20 Mandarin disyllabic tone combinations with >=2 distinct HVPT words each", () => {
     expect(ALL_TONE_PAIR_KEYS.length).toBe(20);
     for (const key of ALL_TONE_PAIR_KEYS) {
-      expect(covered.has(key)).toBe(true);
+      const matching = TONE_PAIR_DRILLS.filter((d) => d.pairKey === key);
+      expect(matching.length).toBeGreaterThanOrEqual(2);
+      // Verify lexical tones of non-sandhi items match pairKey accurately
+      for (const drill of matching) {
+        if (!drill.isSandhi) {
+          expect(`${drill.syllables[0]?.lexicalTone}-${drill.syllables[1]?.lexicalTone}`).toBe(key);
+        }
+      }
     }
   });
 

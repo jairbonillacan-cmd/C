@@ -29,11 +29,70 @@ export interface PlayResult {
  *  Tier 3: Web Audio API F0 tonal contour synthesizer (formant-warm pitch glide matching exact
  *          Chao 1..5 contour + tone sandhi + half-third [21], also usable directly as "hum" mode)
  */
+export interface AudioCapabilitiesInfo {
+  hasSpeechSynthesis: boolean;
+  zhVoiceCount: number;
+  zhVoiceNames: string[];
+}
+
 class MandarinAudioPlayer {
   private ctx: AudioContext | null = null;
   private bufferCache = new Map<string, AudioBuffer>();
   private activeSource: AudioBufferSourceNode | null = null;
   private activeOscs: OscillatorNode[] = [];
+  private cachedVoices: SpeechSynthesisVoice[] = [];
+  private voicesBound = false;
+
+  constructor() {
+    this.initVoiceCache();
+  }
+
+  private initVoiceCache(): void {
+    if (typeof window === "undefined" || !("speechSynthesis" in window) || this.voicesBound) {
+      return;
+    }
+    this.voicesBound = true;
+    const refresh = () => {
+      try {
+        const list = window.speechSynthesis.getVoices();
+        if (list.length > 0) this.cachedVoices = list;
+      } catch {
+        // Ignore unavailable speech synthesis
+      }
+    };
+    refresh();
+    try {
+      window.speechSynthesis.addEventListener?.("voiceschanged", refresh);
+    } catch {
+      // Older Safari fallback
+    }
+  }
+
+  private getZhVoices(): SpeechSynthesisVoice[] {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return [];
+    const live = window.speechSynthesis.getVoices();
+    const list = live.length > 0 ? live : this.cachedVoices;
+    if (live.length > 0) this.cachedVoices = live;
+    return list.filter((v) => {
+      const lang = v.lang.toLowerCase();
+      return (
+        lang.startsWith("zh-cn") ||
+        lang.startsWith("zh_cn") ||
+        lang === "zh" ||
+        lang.startsWith("cmn")
+      );
+    });
+  }
+
+  getCapabilities(): AudioCapabilitiesInfo {
+    const hasSpeechSynthesis = typeof window !== "undefined" && "speechSynthesis" in window;
+    const zhVoices = this.getZhVoices();
+    return {
+      hasSpeechSynthesis,
+      zhVoiceCount: zhVoices.length,
+      zhVoiceNames: zhVoices.slice(0, 6).map((v) => `${v.name} (${v.lang})`),
+    };
+  }
 
   private ensureContext(): AudioContext | null {
     if (typeof window === "undefined") return null;
@@ -147,11 +206,7 @@ class MandarinAudioPlayer {
     }
 
     const synth = window.speechSynthesis;
-    const voices = synth.getVoices();
-    const zhVoices = voices.filter((v) => {
-      const lang = v.lang.toLowerCase();
-      return lang.startsWith("zh-cn") || lang.startsWith("zh_cn") || lang === "zh" || lang.startsWith("cmn");
-    });
+    const zhVoices = this.getZhVoices();
 
     if (zhVoices.length === 0) {
       return Promise.resolve(null);

@@ -23,19 +23,19 @@ describe("Seed Curriculum Integrity & Local-First IndexedDB Persistence", () => 
     const validation = validateSeedCurriculum();
     expect(validation.errors).toEqual([]);
     expect(validation.ok).toBe(true);
-    expect(MODULE1_COMPONENTS.length).toBeGreaterThanOrEqual(15);
-    expect(MODULE1_LEXEMES.length).toBe(41);
-    expect(MODULE1_DIALOGUES.length).toBe(5);
+    expect(MODULE1_COMPONENTS.length).toBe(24);
+    expect(MODULE1_LEXEMES.length).toBe(60);
+    expect(MODULE1_DIALOGUES.length).toBe(7);
     expect(SPANISH_MINIMAL_PAIRS.length).toBe(5);
     expect(VISUAL_CONFUSABLE_SETS.length).toBe(6);
-    expect(MODULE1_GRAMMAR_PATTERNS.length).toBe(6);
+    expect(MODULE1_GRAMMAR_PATTERNS.length).toBe(8);
     for (const pat of MODULE1_GRAMMAR_PATTERNS) {
       expect(pat.exercises.length).toBe(3);
       for (const ex of pat.exercises) {
         expect(ex.tokens.map((t) => t.hanzi).join("")).toBe(ex.targetHanzi);
       }
     }
-    expect(QUICK_READINGS.length).toBe(3);
+    expect(QUICK_READINGS.length).toBe(4);
     for (const qr of QUICK_READINGS) {
       for (const s of qr.sentences) {
         for (const c of s.chunks) {

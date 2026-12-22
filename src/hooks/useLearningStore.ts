@@ -11,6 +11,7 @@ import {
 import {
   computePatternMastery,
   computeSkillRadar,
+  computeUpcomingFsrsForecast,
   computeWeeklyActivityStrip,
 } from "../domain/metrics/skillRadar";
 import type { ToneTrialRecord } from "../domain/phonology/tonePairs";
@@ -270,7 +271,9 @@ export function useLearningStore() {
 
   const dailyQueue = useMemo(() => {
     if (!state) return [];
-    return buildInterleavedQueue(state.cards, { maxNewPerSession: 5 });
+    return buildInterleavedQueue(state.cards, {
+      maxNewPerSession: state.userSettings.maxNewPerSession ?? 5,
+    });
   }, [state]);
 
   const nightQueue = useMemo(() => {
@@ -314,6 +317,11 @@ export function useLearningStore() {
     });
   }, [state]);
 
+  const upcomingForecast = useMemo(() => {
+    if (!state) return [];
+    return computeUpcomingFsrsForecast(state.cards);
+  }, [state]);
+
   return {
     state,
     loading,
@@ -322,6 +330,7 @@ export function useLearningStore() {
     todayProgress,
     skillRadar,
     weeklyActivity,
+    upcomingForecast,
     patternMastery,
     dailyQueue,
     nightQueue,

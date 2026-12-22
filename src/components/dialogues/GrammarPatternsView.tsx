@@ -9,7 +9,7 @@ import { audioPlayer } from "../../services/audio/audioPlayer";
 
 interface GrammarPatternsViewProps {
   patternMastery: Readonly<Record<string, PatternMasteryStat>>;
-  playbackRate: 0.8 | 1;
+  playbackRate: 0.8 | 1 | 1.15;
   onRecordPatternAttempt: (attempt: {
     patternId: string;
     exerciseId: string;
@@ -120,7 +120,7 @@ export function GrammarPatternsView({
       <div className="content-box border-hairline padding-16 gap-12">
         <div>
           <span className="label-small primary-text">ENTRENAMIENTO POR ESTRUCTURAS</span>
-          <h2 className="title-medium">6 Patrones núcleo de Nivel 0–1</h2>
+          <h2 className="title-medium">{MODULE1_GRAMMAR_PATTERNS.length} Patrones núcleo (Módulos 1 y 2)</h2>
           <p className="body-small on-surface-variant-text" style={{ margin: "4px 0 0" }}>
             Ensambla oraciones reales por bloques (<em>chunks</em>) para interiorizar el orden
             sintáctico del mandarín sin traducir palabra por palabra.

@@ -15,7 +15,7 @@ import { audioPlayer } from "../../services/audio/audioPlayer";
 interface QuickPracticeReaderProps {
   cards: readonly SrsCardRecord[];
   extractedIdSet: ReadonlySet<string>;
-  playbackRate: 0.8 | 1;
+  playbackRate: 0.8 | 1 | 1.15;
   readingMode: "progress" | "pure_hanzi" | "temporary_help";
   showTranslations: boolean;
   onInspectChunk: (params: {

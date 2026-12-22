@@ -21,6 +21,7 @@ import {
 import {
   computePatternMastery,
   computeSkillRadar,
+  computeUpcomingFsrsForecast,
   computeWeeklyActivityStrip,
 } from "../../src/domain/metrics/skillRadar";
 import { getItemFamiliarity } from "../../src/domain/orthography/familiarity";
@@ -422,5 +423,24 @@ describe("FSRS-6 Scheduler, Interleaver & Night Consolidation Mode", () => {
     expect(week).toHaveLength(7);
     expect(week.filter((d) => d.isToday)).toHaveLength(1);
     expect(week.find((d) => d.isToday)?.active).toBe(true);
+
+    // 7-day upcoming FSRS forecast buckets overdue/today at Day 0 and ignores New cards
+    const future2d: SrsCardRecord = {
+      ...solidCard,
+      id: "card:due-in-2d",
+      dueAt: new Date(now.getTime() + 2 * 86_400_000).toISOString(),
+    };
+    const untouchedNew = createNewSrsCard({
+      id: "card:new-ignored",
+      itemId: "lex-new",
+      itemType: "lexeme",
+      modality: "hanzi_fading",
+      clusterTag: "food",
+      now,
+    });
+    const forecast = computeUpcomingFsrsForecast([solidCard, future2d, untouchedNew], now);
+    expect(forecast).toHaveLength(7);
+    expect(forecast[0]?.dueCount).toBe(1);
+    expect(forecast[2]?.dueCount).toBe(1);
   });
 });

@@ -1,4 +1,11 @@
-import { MODULE1_COMPONENTS, MODULE1_LEXEMES } from "../../data/curriculumIndex";
+import {
+  MODULE1_COMPONENTS,
+  MODULE1_DIALOGUES,
+  MODULE1_GRAMMAR_PATTERNS,
+  MODULE1_LEXEMES,
+  QUICK_READINGS,
+  TONE_PAIR_DRILLS,
+} from "../../data/curriculumIndex";
 import type {
   LearningMetricsSnapshot,
   TodaySessionProgress,
@@ -129,7 +136,7 @@ export function TodayDashboard({
             </span>
             <strong className="title-medium">Laboratorio de Tonos</strong>
             <span className="body-small on-surface-variant-text">
-              HVPT multivoz en 20 pares + simulador de <em>sandhi</em> + pares mínimos.
+              {TONE_PAIR_DRILLS.length} ejercicios HVPT en 20 pares + simulador de <em>sandhi</em> + tabla Pinyin.
             </span>
             <span className="label-small tabular-nums" style={{ marginTop: "auto" }}>
               {todayProgress.toneTrialsToday > 0
@@ -184,7 +191,7 @@ export function TodayDashboard({
             </span>
             <strong className="title-medium">Diálogos, Lectura i+1 y Patrones</strong>
             <span className="body-small on-surface-variant-text">
-              5 diálogos + lectura calibrada por FSRS + construcción de 6 patrones.
+              {MODULE1_DIALOGUES.length} diálogos + {QUICK_READINGS.length} lecturas calibradas + {MODULE1_GRAMMAR_PATTERNS.length} patrones.
             </span>
             <span className="label-small tabular-nums" style={{ marginTop: "auto" }}>
               {extractedChunksCount} chunks extraídos →

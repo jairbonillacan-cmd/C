@@ -240,3 +240,41 @@ export function computeWeeklyActivityStrip(params: {
     };
   });
 }
+
+export interface FsrsForecastDay {
+  offsetDays: number;
+  labelEs: string;
+  dueCount: number;
+}
+
+/**
+ * Projects upcoming FSRS-6 review workload over the next 7 calendar days
+ * (Day 0 includes overdue + due today; excludes untouched New cards).
+ */
+export function computeUpcomingFsrsForecast(
+  cards: readonly SrsCardRecord[],
+  now: Date = new Date(),
+): FsrsForecastDay[] {
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const DAY_MS = 86_400_000;
+  const counts = [0, 0, 0, 0, 0, 0, 0];
+
+  for (const card of cards) {
+    if (card.state === 0) continue;
+    const dueMs = new Date(card.dueAt).getTime();
+    if (dueMs < startOfToday + DAY_MS) {
+      counts[0] = (counts[0] ?? 0) + 1;
+    } else {
+      const diffDays = Math.floor((dueMs - startOfToday) / DAY_MS);
+      if (diffDays >= 1 && diffDays <= 6) {
+        counts[diffDays] = (counts[diffDays] ?? 0) + 1;
+      }
+    }
+  }
+
+  return counts.map((dueCount, idx) => ({
+    offsetDays: idx,
+    labelEs: idx === 0 ? "Hoy" : `+${idx}d`,
+    dueCount,
+  }));
+}

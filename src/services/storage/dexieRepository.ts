@@ -45,6 +45,7 @@ export function createDefaultUserSettings(deviceId?: string): UserSettings {
     colorScheme: "system",
     desiredRetention: 0.9,
     playbackRate: 1,
+    maxNewPerSession: 5,
     nightModeAutoTheme: true,
     deviceId: id,
     updatedAt: new Date().toISOString(),

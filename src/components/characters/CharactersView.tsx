@@ -66,7 +66,7 @@ function matchesLexemeCluster(lex: LexemeEntry, filter: LexemeFilterId): boolean
 
 interface CharactersViewProps {
   cards: readonly SrsCardRecord[];
-  playbackRate: 0.8 | 1;
+  playbackRate: 0.8 | 1 | 1.15;
 }
 
 export type HanziFontStyle = "sans" | "serif" | "kaiti";
@@ -77,11 +77,21 @@ const HANZI_FONT_OPTIONS: Array<{ id: HanziFontStyle; label: string }> = [
   { id: "kaiti", label: "Caligrafía" },
 ];
 
+function normalizeSearch(str: string): string {
+  return str
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
 export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
   const [subTab, setSubTab] = useState<"components" | "lexemes" | "confusables">("components");
   const [fontStyle, setFontStyle] = useState<HanziFontStyle>("sans");
   const [selectedComponent, setSelectedComponent] = useState<ComponentEntry>(MODULE1_COMPONENTS[0]!);
   const [selectedLexeme, setSelectedLexeme] = useState<LexemeEntry>(MODULE1_LEXEMES[0]!);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [moduleFilter, setModuleFilter] = useState<"all" | 1 | 2>("all");
   const [clusterFilter, setClusterFilter] = useState<LexemeFilterId>("all");
   const [fadingFilter, setFadingFilter] = useState<"all" | FadingLevel>("all");
   const [previewFadingOverride, setPreviewFadingOverride] = useState<FadingLevel | "auto">("auto");
@@ -111,14 +121,23 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
   );
 
   const filteredLexemes = useMemo(() => {
+    const q = normalizeSearch(searchQuery);
     return MODULE1_LEXEMES.filter((lex) => {
+      const mod = lex.moduleNumber ?? 1;
+      if (moduleFilter !== "all" && mod !== moduleFilter) return false;
       if (!matchesLexemeCluster(lex, clusterFilter)) return false;
       if (fadingFilter !== "all" && getItemFadingLevel(lex.id, cards) !== fadingFilter) {
         return false;
       }
+      if (q.length > 0) {
+        const plainPinyin = lex.syllables.map((s) => s.basePinyin).join("");
+        const spacedPinyin = lex.syllables.map((s) => s.basePinyin).join(" ");
+        const haystack = `${lex.hanzi} ${normalizeSearch(lex.meaningEs)} ${plainPinyin} ${spacedPinyin}`;
+        if (!haystack.includes(q)) return false;
+      }
       return true;
     });
-  }, [cards, clusterFilter, fadingFilter]);
+  }, [cards, clusterFilter, fadingFilter, moduleFilter, searchQuery]);
 
   const realFadingLevel = getItemFadingLevel(selectedLexeme.id, cards);
   const activeFadingLevel: FadingLevel =
@@ -173,7 +192,7 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
             }
             onClick={() => setSubTab("components")}
           >
-            18 Componentes base
+            {MODULE1_COMPONENTS.length} Componentes base
           </button>
           <button
             type="button"
@@ -339,12 +358,58 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
         <VisualConfusablesDrill playbackRate={playbackRate} onOpenTracer={openTracer} />
       ) : (
         <div className="c-grid-2">
-          {/* Lista de lexemas del Módulo 1 con filtros por familia y nivel de fading */}
+          {/* Lista de lexemas con búsqueda instantánea y filtros por módulo, familia y fading */}
           <div className="content-box border-hairline padding-16 gap-12">
             <div className="simple-container justify-between align-center flex-wrap gap-8">
               <h2 className="title-medium">
                 Vocabulario núcleo ({filteredLexemes.length}/{MODULE1_LEXEMES.length})
               </h2>
+              <div className="simple-container gap-4" role="group" aria-label="Filtrar por módulo">
+                {(["all", 1, 2] as const).map((m) => (
+                  <button
+                    key={`m-${String(m)}`}
+                    type="button"
+                    className={
+                      moduleFilter === m
+                        ? "style-2 rounded primary-container on-primary-container-text"
+                        : "style-6 rounded"
+                    }
+                    style={{ padding: "3px 9px", fontSize: 12 }}
+                    onClick={() => setModuleFilter(m)}
+                  >
+                    {m === "all" ? "M1+M2" : `M${m}`}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <input
+              type="search"
+              className="c-search-input"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar hanzi, pinyin o español (ej. 茶, pingguo, casa)…"
+              aria-label="Buscar palabra por hanzi, pinyin o español"
+            />
+
+            <div className="simple-container justify-between align-center flex-wrap gap-8">
+              <div className="simple-container gap-6 flex-wrap" role="group" aria-label="Filtrar por familia semántica">
+                {LEXEME_CLUSTER_FILTERS.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    className={
+                      clusterFilter === f.id
+                        ? "style-2 rounded primary-container on-primary-container-text"
+                        : "style-6 rounded"
+                    }
+                    style={{ padding: "4px 10px", fontSize: 12 }}
+                    onClick={() => setClusterFilter(f.id)}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
               <div className="simple-container gap-4" role="group" aria-label="Filtrar por nivel de desvanecimiento">
                 {(["all", 0, 1, 2] as const).map((lvl) => (
                   <button
@@ -358,27 +423,10 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
                     style={{ padding: "3px 9px", fontSize: 12 }}
                     onClick={() => setFadingFilter(lvl)}
                   >
-                    {lvl === "all" ? "Todos" : `N${lvl}`}
+                    {lvl === "all" ? "Fading" : `N${lvl}`}
                   </button>
                 ))}
               </div>
-            </div>
-            <div className="simple-container gap-6 flex-wrap" role="group" aria-label="Filtrar por familia semántica">
-              {LEXEME_CLUSTER_FILTERS.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  className={
-                    clusterFilter === f.id
-                      ? "style-2 rounded primary-container on-primary-container-text"
-                      : "style-6 rounded"
-                  }
-                  style={{ padding: "4px 10px", fontSize: 12 }}
-                  onClick={() => setClusterFilter(f.id)}
-                >
-                  {f.label}
-                </button>
-              ))}
             </div>
             {filteredLexemes.length === 0 ? (
               <p className="body-small on-surface-variant-text">

@@ -3,7 +3,7 @@ import { VISUAL_CONFUSABLE_SETS } from "../../data/trainingExtras";
 import { audioPlayer } from "../../services/audio/audioPlayer";
 
 interface VisualConfusablesDrillProps {
-  playbackRate: 0.8 | 1;
+  playbackRate: 0.8 | 1 | 1.15;
   onOpenTracer: (glyph: string, originEl: HTMLElement | null) => void;
 }
 

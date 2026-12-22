@@ -35,7 +35,7 @@ interface SrsSessionViewProps {
   queue: readonly SrsCardRecord[];
   extractedChunks: readonly ExtractedChunkRecord[];
   desiredRetention: number;
-  playbackRate: 0.8 | 1;
+  playbackRate: 0.8 | 1 | 1.15;
   canUndo?: boolean;
   onSubmitReview: (card: SrsCardRecord, rating: SrsRatingValue) => Promise<void>;
   onUndoLastReview?: () => Promise<boolean>;

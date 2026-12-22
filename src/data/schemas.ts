@@ -91,6 +91,7 @@ export const LexemeEntrySchema = z.object({
   literalEs: z.string().min(1),
   clusterTag: z.string().min(1),
   hsk3Level: z.union([z.literal(1), z.literal(2)]),
+  moduleNumber: z.union([z.literal(1), z.literal(2)]).optional(),
   components: z
     .array(
       z.object({
@@ -241,7 +242,8 @@ export const UserSettingsSchema = z.object({
   ]),
   colorScheme: z.enum(["light", "dark", "system"]),
   desiredRetention: z.number().min(0.75).max(0.97),
-  playbackRate: z.union([z.literal(0.8), z.literal(1)]),
+  playbackRate: z.union([z.literal(0.8), z.literal(1), z.literal(1.15)]),
+  maxNewPerSession: z.number().int().min(1).max(20).default(5),
   nightModeAutoTheme: z.boolean(),
   deviceId: z.string().min(1).max(80),
   updatedAt: z.string().datetime(),
