@@ -18,6 +18,7 @@ export interface LearningRepository {
   initialize(): Promise<FullLearningState>;
   getAllState(): Promise<FullLearningState>;
   saveCardAndLog(card: SrsCardRecord, log: SrsReviewLogRecord): Promise<void>;
+  undoReview(previousCard: SrsCardRecord, clientEventId: string): Promise<void>;
   upsertCards(cards: SrsCardRecord[]): Promise<void>;
   addToneTrial(trial: ToneTrialRecord): Promise<void>;
   extractDialogueChunk(

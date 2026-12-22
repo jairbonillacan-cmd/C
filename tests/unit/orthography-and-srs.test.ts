@@ -14,7 +14,10 @@ import {
 } from "../../src/domain/srs/scheduler";
 import { buildInterleavedQueue } from "../../src/domain/srs/interleaver";
 import { selectNightConsolidationQueue } from "../../src/domain/srs/nightMode";
-import { computeLearningMetrics } from "../../src/domain/metrics/learningMetrics";
+import {
+  computeLearningMetrics,
+  computeTodaySessionProgress,
+} from "../../src/domain/metrics/learningMetrics";
 
 describe("Progressive Pinyin Fading", () => {
   it("progresses from Level 0 -> Level 1 -> Level 2 and demotes gently on lapse", () => {
@@ -269,5 +272,49 @@ describe("FSRS-6 Scheduler, Interleaver & Night Consolidation Mode", () => {
     expect(metrics.pinyinIndependence.pureHanziPercent).toBe(100);
     expect(metrics.nightEffectiveness.nightReviewsCount).toBe(1);
     expect(metrics.nightEffectiveness.nextDayRecallWithNight).toBe(1);
+  });
+
+  it("computes today-only session progress without multi-day streaks and guides the next step", () => {
+    const today = new Date("2026-12-22T15:00:00");
+    const yesterdayIso = new Date("2026-12-21T15:00:00").toISOString();
+    const todayIso = new Date("2026-12-22T10:00:00").toISOString();
+
+    const makeTrial = (createdAt: string, i: number) => ({
+      clientEventId: `t-${i}-${createdAt}`,
+      drillId: "pair-1-2",
+      pairKey: "1-2" as const,
+      expectedPair: "1-2" as const,
+      chosenPair: "1-2" as const,
+      correct: true,
+      speakerId: "zf_xiaobei",
+      isSandhi: false,
+      responseMs: 800,
+      createdAt,
+    });
+
+    // Yesterday's trials must NOT count toward today's progress
+    const fresh = computeTodaySessionProgress({
+      toneTrials: [makeTrial(yesterdayIso, 0), makeTrial(todayIso, 1)],
+      reviewLogs: [],
+      extractedChunks: [],
+      dailyQueueCount: 5,
+      nightQueueCount: 0,
+      now: today,
+    });
+    expect(fresh.toneTrialsToday).toBe(1);
+    expect(fresh.toneCompleted).toBe(false);
+    expect(fresh.recommendedRoute).toBe("tones");
+
+    // Once 15 tone trials are done today and SRS cards remain, recommend SRS
+    const afterTones = computeTodaySessionProgress({
+      toneTrials: Array.from({ length: 15 }, (_, i) => makeTrial(todayIso, i)),
+      reviewLogs: [],
+      extractedChunks: [],
+      dailyQueueCount: 4,
+      nightQueueCount: 0,
+      now: today,
+    });
+    expect(afterTones.toneCompleted).toBe(true);
+    expect(afterTones.recommendedRoute).toBe("srs");
   });
 });

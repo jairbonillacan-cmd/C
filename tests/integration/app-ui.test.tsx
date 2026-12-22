@@ -15,7 +15,7 @@ describe("App End-to-End UI Flow (jsdom integration)", () => {
     // 2. Today Dashboard (Protocolo Diario)
     expect(await screen.findByRole("heading", { name: /Tu sesión estructurada de hoy/i })).toBeInTheDocument();
 
-    // 3. Tone Lab HVPT
+    // 3. Tone Lab HVPT + Sandhi Simulator + Spanish Minimal Pairs
     fireEvent.click(screen.getByRole("button", { name: /^Tonos$/i }));
     expect(await screen.findByRole("heading", { name: /Laboratorio de Tonos/i })).toBeInTheDocument();
 
@@ -25,19 +25,36 @@ describe("App End-to-End UI Flow (jsdom integration)", () => {
     fireEvent.click(toneChoiceBtns[0]!);
     expect(await screen.findByRole("button", { name: /Siguiente par tonal/i })).toBeInTheDocument();
 
-    // 4. Characters & Components
+    // Check Sandhi Simulator tab
+    fireEvent.click(screen.getByRole("tab", { name: /Simulador Sandhi/i }));
+    expect(await screen.findByRole("heading", { name: /Simulador de Tone Sandhi/i })).toBeInTheDocument();
+
+    // Check Spanish Minimal Pairs drill inside Guía Hispanohablantes
+    fireEvent.click(screen.getByRole("tab", { name: /Guía Hispanohablantes/i }));
+    expect(await screen.findByRole("heading", { name: /Contraste de Pares Mínimos/i })).toBeInTheDocument();
+
+    // 4. Characters & Components + Confusables VWFA
     fireEvent.click(screen.getByRole("button", { name: /^Caracteres$/i }));
     expect(
       await screen.findByRole("heading", { name: /Descomposición de Caracteres/i }),
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /Confusables VWFA/i }));
+    expect(await screen.findByRole("heading", { name: /Confusables visuales frecuentes/i })).toBeInTheDocument();
 
-    // 5. SRS Multimodal (reveal + rate)
+    // 5. SRS Multimodal (reveal + rate + Undo + re-rate)
     fireEvent.click(screen.getByRole("button", { name: /^SRS/i }));
     expect(await screen.findByRole("heading", { name: /Recuperación activa intercalada/i })).toBeInTheDocument();
     const revealBtn = await screen.findByRole("button", { name: /Revelar respuesta/i });
     fireEvent.click(revealBtn);
     const goodBtn = await screen.findByRole("button", { name: /Bien \(3\)/i });
     fireEvent.click(goodBtn);
+
+    // Undo button appears and restores the card atomically
+    const undoBtn = await screen.findByRole("button", { name: /Deshacer/i });
+    fireEvent.click(undoBtn);
+    const revealAgain = await screen.findByRole("button", { name: /Revelar respuesta/i });
+    fireEvent.click(revealAgain);
+    fireEvent.click(await screen.findByRole("button", { name: /Bien \(3\)/i }));
 
     // 6. Microdialogues + Chunk extraction
     fireEvent.click(screen.getByRole("button", { name: /^Diálogos$/i }));
@@ -50,10 +67,11 @@ describe("App End-to-End UI Flow (jsdom integration)", () => {
       expect(screen.getByText(/Solo reactivación tranquila de hoy/i)).toBeInTheDocument();
     });
 
-    // 8. Real Learning Metrics (no streaks/XP)
+    // 8. Real Learning Metrics + Keyboard Shortcuts button
     fireEvent.click(screen.getByRole("button", { name: /^Métricas$/i }));
     expect(
       await screen.findByRole("heading", { name: /Métricas de Aprendizaje y Configuración/i }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Ver atajos de teclado/i })).toBeInTheDocument();
   });
 });

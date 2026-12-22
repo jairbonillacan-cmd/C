@@ -190,3 +190,118 @@ export function computeLearningMetrics(params: {
     consolidatedComponentsCount,
   };
 }
+
+export type RecommendedProtocolRoute =
+  | "tones"
+  | "characters"
+  | "srs"
+  | "dialogues"
+  | "night";
+
+export interface TodaySessionProgress {
+  toneTrialsToday: number;
+  toneGoalToday: number;
+  toneCompleted: boolean;
+  srsReviewsToday: number;
+  srsCompleted: boolean;
+  extractedChunksToday: number;
+  dialogueCompleted: boolean;
+  nightReviewsToday: number;
+  nightCompleted: boolean;
+  completedBlocksCount: number;
+  totalBlocksCount: number;
+  recommendedRoute: RecommendedProtocolRoute;
+  recommendedLabelEs: string;
+}
+
+/**
+ * Computes today-only session progress (strictly zero multi-day streaks)
+ * and determines the next optimal block in the neurocognitive sequence.
+ */
+export function computeTodaySessionProgress(params: {
+  toneTrials: readonly ToneTrialRecord[];
+  reviewLogs: readonly SrsReviewLogRecord[];
+  extractedChunks: readonly { createdAt: string }[];
+  dailyQueueCount: number;
+  nightQueueCount: number;
+  now?: Date;
+}): TodaySessionProgress {
+  const now = params.now ?? new Date();
+  const startOfTodayMs = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+  ).getTime();
+
+  const toneGoalToday = 15;
+  const toneTrialsToday = params.toneTrials.filter(
+    (t) => new Date(t.createdAt).getTime() >= startOfTodayMs,
+  ).length;
+
+  const srsReviewsToday = params.reviewLogs.filter(
+    (l) =>
+      l.sessionType === "daily" &&
+      new Date(l.reviewedAt).getTime() >= startOfTodayMs,
+  ).length;
+
+  const nightReviewsToday = params.reviewLogs.filter(
+    (l) =>
+      l.sessionType === "night" &&
+      new Date(l.reviewedAt).getTime() >= startOfTodayMs,
+  ).length;
+
+  const extractedChunksToday = params.extractedChunks.filter(
+    (c) => new Date(c.createdAt).getTime() >= startOfTodayMs,
+  ).length;
+
+  const toneCompleted = toneTrialsToday >= toneGoalToday;
+  const srsCompleted =
+    (srsReviewsToday > 0 && params.dailyQueueCount === 0) || srsReviewsToday >= 12;
+  const dialogueCompleted = extractedChunksToday > 0;
+  const nightCompleted = nightReviewsToday > 0;
+
+  const completedBlocksCount =
+    Number(toneCompleted) +
+    Number(srsCompleted) +
+    Number(dialogueCompleted) +
+    Number(nightCompleted);
+
+  let recommendedRoute: RecommendedProtocolRoute;
+  let recommendedLabelEs: string;
+
+  if (!toneCompleted) {
+    recommendedRoute = "tones";
+    recommendedLabelEs =
+      toneTrialsToday === 0
+        ? "Paso 1: Empezar Laboratorio de Tonos"
+        : `Paso 1: Laboratorio de Tonos (${toneTrialsToday}/${toneGoalToday})`;
+  } else if (params.dailyQueueCount > 0) {
+    recommendedRoute = "srs";
+    recommendedLabelEs = `Paso 3: SRS Multimodal (${params.dailyQueueCount} tarjetas)`;
+  } else if (!dialogueCompleted) {
+    recommendedRoute = "dialogues";
+    recommendedLabelEs = "Paso 4: Microdiálogos y extraer 1 chunk";
+  } else if (params.nightQueueCount > 0 && !nightCompleted) {
+    recommendedRoute = "night";
+    recommendedLabelEs = `Paso 5: Consolidación Nocturna (${params.nightQueueCount})`;
+  } else {
+    recommendedRoute = "characters";
+    recommendedLabelEs = "Explorar Componentes y Confusables VWFA";
+  }
+
+  return {
+    toneTrialsToday,
+    toneGoalToday,
+    toneCompleted,
+    srsReviewsToday,
+    srsCompleted,
+    extractedChunksToday,
+    dialogueCompleted,
+    nightReviewsToday,
+    nightCompleted,
+    completedBlocksCount,
+    totalBlocksCount: 4,
+    recommendedRoute,
+    recommendedLabelEs,
+  };
+}

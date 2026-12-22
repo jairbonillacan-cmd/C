@@ -13,6 +13,7 @@ const dataFiles = [
   "module1-components.ts",
   "module1-lexemes.ts",
   "module1-dialogues.ts",
+  "trainingExtras.ts",
 ];
 
 const hanziSet = new Set();

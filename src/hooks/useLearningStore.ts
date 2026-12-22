@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ExtractedChunkRecord, UserSettings } from "../data/schemas";
-import { computeLearningMetrics } from "../domain/metrics/learningMetrics";
+import {
+  computeLearningMetrics,
+  computeTodaySessionProgress,
+} from "../domain/metrics/learningMetrics";
 import type { ToneTrialRecord } from "../domain/phonology/tonePairs";
 import { buildInterleavedQueue } from "../domain/srs/interleaver";
 import { selectNightConsolidationQueue } from "../domain/srs/nightMode";
@@ -18,11 +21,18 @@ import {
 import { DexieLearningRepository } from "../services/storage/dexieRepository";
 import type { FullLearningState } from "../services/storage/repository";
 
+interface UndoReviewEntry {
+  previousCard: SrsCardRecord;
+  clientEventId: string;
+  sessionType: SrsSessionType;
+}
+
 export function useLearningStore() {
   const repoRef = useRef<DexieLearningRepository | null>(null);
   const [state, setState] = useState<FullLearningState | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorEs, setErrorEs] = useState<string | null>(null);
+  const [undoStack, setUndoStack] = useState<UndoReviewEntry[]>([]);
 
   const reload = useCallback(async () => {
     if (!repoRef.current) return;
@@ -90,11 +100,41 @@ export function useLearningStore() {
         },
       });
       await repoRef.current.saveCardAndLog(updatedCard, reviewLog);
+      setUndoStack((prev) => [
+        ...prev.slice(-19),
+        {
+          previousCard: card,
+          clientEventId: reviewLog.clientEventId,
+          sessionType,
+        },
+      ]);
       await reload();
       return { updatedCard, reviewLog };
     },
     [reload, state],
   );
+
+  const canUndoDailyReview = useMemo(
+    () => undoStack.some((entry) => entry.sessionType === "daily"),
+    [undoStack],
+  );
+
+  const undoLastDailyReview = useCallback(async () => {
+    if (!repoRef.current) return false;
+    let targetIndex = -1;
+    for (let i = undoStack.length - 1; i >= 0; i -= 1) {
+      if (undoStack[i]?.sessionType === "daily") {
+        targetIndex = i;
+        break;
+      }
+    }
+    if (targetIndex === -1) return false;
+    const entry = undoStack[targetIndex]!;
+    await repoRef.current.undoReview(entry.previousCard, entry.clientEventId);
+    setUndoStack((prev) => prev.filter((_, idx) => idx !== targetIndex));
+    await reload();
+    return true;
+  }, [reload, undoStack]);
 
   const extractChunkToSrs = useCallback(
     async (params: {
@@ -177,6 +217,7 @@ export function useLearningStore() {
       if (!repoRef.current) return { ok: false as const, errorEs: "Repositorio no inicializado." };
       const res = await importValidatedBackup(repoRef.current, rawJson);
       if (res.ok) {
+        setUndoStack([]);
         setState(res.state);
       }
       return res;
@@ -187,6 +228,7 @@ export function useLearningStore() {
   const resetProgress = useCallback(async () => {
     if (!repoRef.current) return;
     const fresh = await repoRef.current.resetAllProgress();
+    setUndoStack([]);
     setState(fresh);
   }, []);
 
@@ -210,15 +252,29 @@ export function useLearningStore() {
     return selectNightConsolidationQueue(state.cards, state.reviewLogs, { maxCards: 12 });
   }, [state]);
 
+  const todayProgress = useMemo(() => {
+    if (!state) return null;
+    return computeTodaySessionProgress({
+      toneTrials: state.toneTrials,
+      reviewLogs: state.reviewLogs,
+      extractedChunks: state.extractedChunks,
+      dailyQueueCount: dailyQueue.length,
+      nightQueueCount: nightQueue.length,
+    });
+  }, [dailyQueue.length, nightQueue.length, state]);
+
   return {
     state,
     loading,
     errorEs,
     metrics,
+    todayProgress,
     dailyQueue,
     nightQueue,
+    canUndoDailyReview,
     recordToneTrial,
     submitSrsReview,
+    undoLastDailyReview,
     extractChunkToSrs,
     updateSettings,
     exportBackupJson,

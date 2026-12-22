@@ -31,6 +31,8 @@ import {
   type LivePitchSnapshot,
   type PitchTrackerState,
 } from "../../services/audio/pitchTracker";
+import { SandhiSimulator } from "./SandhiSimulator";
+import { SpanishMinimalPairsDrill } from "./SpanishMinimalPairsDrill";
 import { ToneContourCanvas } from "./ToneContourCanvas";
 
 interface ToneLabViewProps {
@@ -64,7 +66,7 @@ export function ToneLabView({
   onChangeRate,
 }: ToneLabViewProps) {
   const [mode, setMode] = useState<ToneLabMode>("adaptive");
-  const [activeSubTab, setActiveSubTab] = useState<"drill" | "heatmap" | "spanish">("drill");
+  const [activeSubTab, setActiveSubTab] = useState<"drill" | "sandhi" | "heatmap" | "spanish">("drill");
   const [currentDrill, setCurrentDrill] = useState<TonePairDrill>(() =>
     selectNextToneDrill(TONE_PAIR_DRILLS, trials, "adaptive"),
   );
@@ -257,6 +259,19 @@ export function ToneLabView({
             onClick={() => setActiveSubTab("drill")}
           >
             Entrenar HVPT
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeSubTab === "sandhi"}
+            className={
+              activeSubTab === "sandhi"
+                ? "style-7 primary-container on-primary-container-text rounded"
+                : "style-6 rounded"
+            }
+            onClick={() => setActiveSubTab("sandhi")}
+          >
+            Simulador Sandhi
           </button>
           <button
             type="button"
@@ -563,6 +578,10 @@ export function ToneLabView({
         </div>
       )}
 
+      {activeSubTab === "sandhi" && (
+        <SandhiSimulator speakerId={speaker.id} playbackRate={playbackRate} />
+      )}
+
       {activeSubTab === "heatmap" && (
         <div className="content-box border-hairline padding-24 gap-16">
           <div className="simple-container justify-between align-center flex-wrap gap-8">
@@ -658,41 +677,44 @@ export function ToneLabView({
       )}
 
       {activeSubTab === "spanish" && (
-        <div className="c-grid-2">
-          {SPANISH_PHONOLOGY_NOTES.map((note) => (
-            <article key={note.id} className="content-box border-hairline padding-24 gap-12">
-              <span className="label-small primary-text">{note.contrastPair}</span>
-              <h2 className="title-medium">{note.titleEs}</h2>
-              <p className="body-medium on-surface-variant-text">{note.explanationEs}</p>
-              <p className="body-small" style={{ color: "var(--c-tone-2)" }}>
-                <strong>Práctica rápida:</strong> {note.tipEs}
-              </p>
-              <div className="simple-container gap-8 flex-wrap">
-                {note.examples.map((ex) => {
-                  const res = resolveToneSandhi(ex.syllables);
-                  return (
-                    <button
-                      key={ex.hanzi}
-                      type="button"
-                      className="style-6 rounded"
-                      onClick={() =>
-                        void audioPlayer.play({
-                          text: ex.hanzi,
-                          audioKey: ex.audioKey,
-                          speakerId: speaker.id,
-                          syllables: ex.syllables,
-                          rate: playbackRate,
-                        })
-                      }
-                    >
-                      <span lang="zh-Hans">{ex.hanzi}</span> ·{" "}
-                      {res.map((r) => r.surfacePinyin).join(" ")} ({ex.meaningEs})
-                    </button>
-                  );
-                })}
-              </div>
-            </article>
-          ))}
+        <div className="simple-container direction-column gap-16">
+          <SpanishMinimalPairsDrill speakerId={speaker.id} playbackRate={playbackRate} />
+          <div className="c-grid-2">
+            {SPANISH_PHONOLOGY_NOTES.map((note) => (
+              <article key={note.id} className="content-box border-hairline padding-24 gap-12">
+                <span className="label-small primary-text">{note.contrastPair}</span>
+                <h2 className="title-medium">{note.titleEs}</h2>
+                <p className="body-medium on-surface-variant-text">{note.explanationEs}</p>
+                <p className="body-small" style={{ color: "var(--c-tone-2)" }}>
+                  <strong>Práctica rápida:</strong> {note.tipEs}
+                </p>
+                <div className="simple-container gap-8 flex-wrap">
+                  {note.examples.map((ex) => {
+                    const res = resolveToneSandhi(ex.syllables);
+                    return (
+                      <button
+                        key={ex.hanzi}
+                        type="button"
+                        className="style-6 rounded"
+                        onClick={() =>
+                          void audioPlayer.play({
+                            text: ex.hanzi,
+                            audioKey: ex.audioKey,
+                            speakerId: speaker.id,
+                            syllables: ex.syllables,
+                            rate: playbackRate,
+                          })
+                        }
+                      >
+                        <span lang="zh-Hans">{ex.hanzi}</span> ·{" "}
+                        {res.map((r) => r.surfacePinyin).join(" ")} ({ex.meaningEs})
+                      </button>
+                    );
+                  })}
+                </div>
+              </article>
+            ))}
+          </div>
         </div>
       )}
     </section>

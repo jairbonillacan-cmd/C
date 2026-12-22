@@ -26,7 +26,10 @@ interface SrsSessionViewProps {
   extractedChunks: readonly ExtractedChunkRecord[];
   desiredRetention: number;
   playbackRate: 0.8 | 1;
+  canUndo?: boolean;
   onSubmitReview: (card: SrsCardRecord, rating: SrsRatingValue) => Promise<void>;
+  onUndoLastReview?: () => Promise<boolean>;
+  onNotify?: (message: string, tone?: "info" | "success" | "error") => void;
   onGoToDialogues: () => void;
 }
 
@@ -54,7 +57,10 @@ export function SrsSessionView({
   extractedChunks,
   desiredRetention,
   playbackRate,
+  canUndo = false,
   onSubmitReview,
+  onUndoLastReview,
+  onNotify,
   onGoToDialogues,
 }: SrsSessionViewProps) {
   const [revealed, setRevealed] = useState(false);
@@ -172,11 +178,27 @@ export function SrsSessionView({
     [currentCard, onSubmitReview],
   );
 
-  // Keyboard shortcuts (Space/Enter reveal, R replay audio, 1-4 rate)
+  const handleUndo = useCallback(async () => {
+    if (!canUndo || !onUndoLastReview) return;
+    const undone = await onUndoLastReview();
+    if (undone) {
+      setCompletedCount((c) => Math.max(0, c - 1));
+      setRevealed(false);
+      setPickedOption(null);
+      onNotify?.("Último repaso deshecho (estado FSRS restaurado).", "info");
+    }
+  }, [canUndo, onNotify, onUndoLastReview]);
+
+  // Keyboard shortcuts (Space/Enter reveal, R replay audio, 1-4 rate, Z undo)
   useEffect(() => {
-    if (!currentCard) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if ((e.key === "z" || e.key === "Z") && canUndo && onUndoLastReview) {
+        e.preventDefault();
+        void handleUndo();
+        return;
+      }
+      if (!currentCard) return;
       if (e.key === "r" || e.key === "R") {
         e.preventDefault();
         void playCardAudio();
@@ -190,7 +212,7 @@ export function SrsSessionView({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [currentCard, handleRate, playCardAudio, revealed]);
+  }, [canUndo, currentCard, handleRate, handleUndo, onUndoLastReview, playCardAudio, revealed]);
 
   if (!currentCard || !content) {
     return (
@@ -203,6 +225,15 @@ export function SrsSessionView({
           microdiálogo y extraer <em>chunks</em> nuevos o esperar a la consolidación nocturna.
         </p>
         <div className="simple-container gap-8 flex-wrap">
+          {canUndo && onUndoLastReview && (
+            <button
+              type="button"
+              className="style-6 rounded"
+              onClick={() => void handleUndo()}
+            >
+              ↶ Deshacer último repaso (Z)
+            </button>
+          )}
           <button
             type="button"
             className="style-7 primary-container on-primary-container-text rounded"
@@ -230,7 +261,18 @@ export function SrsSessionView({
           <span className="label-medium primary-text">BLOQUE 3 · SRS MULTIMODAL (FSRS-6)</span>
           <h1 className="headline-small">Recuperación activa intercalada</h1>
         </div>
-        <div className="simple-container gap-8 align-center body-small tabular-nums">
+        <div className="simple-container gap-8 align-center body-small tabular-nums flex-wrap">
+          {canUndo && onUndoLastReview && (
+            <button
+              type="button"
+              className="style-6 rounded"
+              style={{ padding: "5px 12px", fontSize: 13 }}
+              onClick={() => void handleUndo()}
+              title="Restaura atómicamente la tarjeta anterior (tecla Z)"
+            >
+              ↶ Deshacer (Z)
+            </button>
+          )}
           <span className="c-role-pill c-role-pill--semantic">
             {getFadingLabelEs(currentCard.fadingLevel)}
           </span>

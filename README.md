@@ -10,14 +10,15 @@ Aplicación web minimalista, **offline-first** y diseñada desde cero para **his
 
 1. **Onboarding Nivel 0 (< 2 min):** Prueba rápida de audio y los 5 tonos de referencia (`T1–T4` + neutro) con contornos visuales y notas específicas para hispanohablantes.
 2. **Laboratorio de Tonos (HVPT + Contorno + *Tone Sandhi*):**
-   - Entrenamiento adaptativo sobre los **20 pares tonales (`4 × 5`)** y reglas explícitas de *tone sandhi* (`T3+T3`, `不`, `一`) + medio tono 3 `[21]`.
-   - Rotación de 4 perfiles de hablantes (2 mujeres + 2 hombres), modo **"Solo contorno $F_0$ puro"**, visualización de curva Chao `1–5` en `<canvas>`, modo *shadowing*, mapa de calor `4 × 5`, guía fonológica para hispanohablantes (aspiración VOT, `zh/ch/sh` vs. `j/q/x`, `ü`) y **rastreador de pitch por micrófono 100% local (*opt-in*)** con `AudioWorklet` + `pitchy`.
+   - Entrenamiento adaptativo sobre los **20 pares tonales (`4 × 5`)**, **Simulador interactivo de *Tone Sandhi*** (`不`, `一`, cadenas `T3+T3` con agrupación prosódica) y **mini-drill de pares mínimos para hispanohablantes** (aspiración VOT `b/p`, `d/t`; retroflejas vs. palatales `ch/q`, `sh/x`; vocal `u` vs. `ü`).
+   - Rotación de 4 perfiles de hablantes (2 mujeres + 2 hombres), modo **"Solo contorno $F_0$ puro"**, visualización de curva Chao `1–5` en `<canvas>`, modo *shadowing*, mapa de calor `4 × 5`, guía fonológica y **rastreador de pitch por micrófono 100% local (*opt-in*)** con `AudioWorklet` + `pitchy`.
 3. **Descomposición de Caracteres (*Chunking* VWFA):**
-   - **18 componentes productivos base** → **32 palabras y caracteres derivados** (intersección HSK 3.0 Nivel 1 ∩ frecuencia oral) con roles explícitos (`semántico`, `fonético`, `estructural`).
-   - **Micro-trazado guiado opcional** con `hanzi-writer` funcionando **100% offline** (136 JSONs locales en `public/hanzi-data/`).
+   - **18 componentes productivos base** → **41 palabras y caracteres derivados** (intersección HSK 3.0 Nivel 1 ∩ frecuencia oral) con filtros por familia semántica, nivel de *fading* y sandhi.
+   - **Entrenador de Confusables Visuales (VWFA):** discriminación rápida sin pinyin en 6 tríos frecuentes (`人/大/天`, `口/日/月`, `马/妈/吗`, `他/她/也`, `门/问/们`, `木/米/水`) con enlace directo al trazado.
+   - **Micro-trazado guiado opcional** con `hanzi-writer` funcionando **100% offline** (142 JSONs locales en `public/hanzi-data/`).
    - ***Progressive Fading* automático del pinyin** por ítem (`Nivel 0 Completo → Nivel 1 Solo pista tonal → Nivel 2 Hanzi puro`).
 4. **SRS Multimodal (`ts-fsrs` FSRS-6):**
-   - Tarjetas activas (`Audio-first`, `Hanzi con fading`, `Oración con hueco / Cloze`, `Contraste de Sandhi`) con **intercalado inteligente** (separación de hermanos y diversidad de clúster/modalidad) y atajos de teclado (`1–4`, `Espacio/Enter`, `R`).
+   - Tarjetas activas (`Audio-first`, `Hanzi con fading`, `Oración con hueco / Cloze`, `Contraste de Sandhi`) con **intercalado inteligente**, **deshacer atómico (`Z`)** con restauración transaccional en IndexedDB y guía de atajos de teclado (`?`).
 5. **Input Comprensible Contextual (5 Microdiálogos):**
    - 5 conversaciones reales de supervivencia construidas con el vocabulario semilla, modo *shadowing* y **extracción directa de *chunks* al SRS** mediante inspector modal.
 6. **Modo Consolidación Nocturna (5 min máx.):**

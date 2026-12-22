@@ -1,4 +1,8 @@
-import type { LearningMetricsSnapshot } from "../../domain/metrics/learningMetrics";
+import { MODULE1_COMPONENTS, MODULE1_LEXEMES } from "../../data/curriculumIndex";
+import type {
+  LearningMetricsSnapshot,
+  TodaySessionProgress,
+} from "../../domain/metrics/learningMetrics";
 
 export type AppRoute =
   | "today"
@@ -11,6 +15,7 @@ export type AppRoute =
 
 interface TodayDashboardProps {
   metrics: LearningMetricsSnapshot;
+  todayProgress: TodaySessionProgress;
   dailyQueueCount: number;
   nightQueueCount: number;
   extractedChunksCount: number;
@@ -20,14 +25,17 @@ interface TodayDashboardProps {
 
 export function TodayDashboard({
   metrics,
+  todayProgress,
   dailyQueueCount,
   nightQueueCount,
   extractedChunksCount,
   onNavigate,
   onReplayOnboarding,
 }: TodayDashboardProps) {
-  const toneTrialsToday = metrics.toneSummary.totalTrials;
   const toneAcc = metrics.toneSummary.overallAccuracy;
+  const sessionPct = Math.round(
+    (todayProgress.completedBlocksCount / todayProgress.totalBlocksCount) * 100,
+  );
 
   return (
     <section className="simple-container direction-column gap-24">
@@ -41,9 +49,44 @@ export function TodayDashboard({
               Sin rachas artificiales; avanza con foco sereno.
             </p>
           </div>
-          <button type="button" className="style-6 rounded" onClick={onReplayOnboarding}>
-            Repasar los 5 tonos base
-          </button>
+          <div className="simple-container gap-8 flex-wrap">
+            <button
+              type="button"
+              className="style-7 primary-container on-primary-container-text rounded"
+              onClick={() => onNavigate(todayProgress.recommendedRoute)}
+            >
+              {todayProgress.recommendedLabelEs} →
+            </button>
+            <button type="button" className="style-6 rounded" onClick={onReplayOnboarding}>
+              Repasar los 5 tonos base
+            </button>
+          </div>
+        </div>
+
+        {/* Barra de avance solo del protocolo de hoy (cero rachas multi-día) */}
+        <div className="content-box surface-container padding-12 gap-8 top-margin-4">
+          <div className="simple-container justify-between align-center flex-wrap gap-8 body-small tabular-nums">
+            <span>
+              <strong>Avance de hoy:</strong> {todayProgress.completedBlocksCount}/
+              {todayProgress.totalBlocksCount} bloques · Tonos {todayProgress.toneTrialsToday}/
+              {todayProgress.toneGoalToday} · SRS {todayProgress.srsReviewsToday} · Chunks{" "}
+              {todayProgress.extractedChunksToday}
+            </span>
+            <span className="on-surface-variant-text">{sessionPct}% del protocolo de hoy</span>
+          </div>
+          <div
+            className="c-stacked-bar"
+            role="progressbar"
+            aria-valuenow={todayProgress.completedBlocksCount}
+            aria-valuemin={0}
+            aria-valuemax={todayProgress.totalBlocksCount}
+            aria-label="Progreso de los bloques de la sesión de hoy"
+          >
+            <div
+              className="c-stacked-seg--l2"
+              style={{ inlineSize: `${sessionPct}%`, transition: "inline-size 240ms var(--ease-out)" }}
+            />
+          </div>
         </div>
 
         <div className="c-protocol-grid top-margin-8">
@@ -52,14 +95,18 @@ export function TodayDashboard({
             className="content-box surface-container padding-16 gap-8 c-protocol-card"
             onClick={() => onNavigate("tones")}
           >
-            <span className="label-small primary-text">PASO 1 · 8–10 MIN</span>
+            <span className="label-small primary-text">
+              PASO 1 · 8–10 MIN {todayProgress.toneCompleted ? "· ✓ LISTO HOY" : ""}
+            </span>
             <strong className="title-medium">Laboratorio de Tonos</strong>
             <span className="body-small on-surface-variant-text">
-              HVPT multivoz en 20 pares + <em>tone sandhi</em> + contorno F0.
+              HVPT multivoz en 20 pares + simulador de <em>sandhi</em> + pares mínimos.
             </span>
             <span className="label-small tabular-nums" style={{ marginTop: "auto" }}>
-              {toneTrialsToday > 0
-                ? `${toneTrialsToday} ensayos · ${Math.round((toneAcc ?? 0) * 100)}% acierto`
+              {todayProgress.toneTrialsToday > 0
+                ? `${todayProgress.toneTrialsToday}/${todayProgress.toneGoalToday} hoy${
+                    toneAcc !== null ? ` · ${Math.round(toneAcc * 100)}% global` : ""
+                  }`
                 : "Empezar anclaje auditivo →"}
             </span>
           </button>
@@ -72,7 +119,7 @@ export function TodayDashboard({
             <span className="label-small primary-text">PASO 2 · 8–10 MIN</span>
             <strong className="title-medium">Componentes y Hanzi</strong>
             <span className="body-small on-surface-variant-text">
-              18 bloques reutilizables → 32 palabras + micro-trazado opcional.
+              {MODULE1_COMPONENTS.length} bloques → {MODULE1_LEXEMES.length} palabras + confusables VWFA.
             </span>
             <span className="label-small tabular-nums" style={{ marginTop: "auto" }}>
               Independencia pinyin: {metrics.pinyinIndependence.independentPercent}% →
@@ -84,13 +131,17 @@ export function TodayDashboard({
             className="content-box surface-container padding-16 gap-8 c-protocol-card"
             onClick={() => onNavigate("srs")}
           >
-            <span className="label-small primary-text">PASO 3 · 10–12 MIN</span>
+            <span className="label-small primary-text">
+              PASO 3 · 10–12 MIN {todayProgress.srsCompleted ? "· ✓ LISTO HOY" : ""}
+            </span>
             <strong className="title-medium">SRS Multimodal (FSRS-6)</strong>
             <span className="body-small on-surface-variant-text">
               Tarjetas audio-first, <em>cloze</em> contextual y <em>progressive fading</em>.
             </span>
             <span className="label-small tabular-nums" style={{ marginTop: "auto", color: "var(--c-tone-2)" }}>
-              {dailyQueueCount} tarjetas listas en cola →
+              {dailyQueueCount > 0
+                ? `${dailyQueueCount} tarjetas listas en cola →`
+                : `Cola completada (${todayProgress.srsReviewsToday} hoy) →`}
             </span>
           </button>
 
@@ -99,7 +150,9 @@ export function TodayDashboard({
             className="content-box surface-container padding-16 gap-8 c-protocol-card"
             onClick={() => onNavigate("dialogues")}
           >
-            <span className="label-small primary-text">PASO 4 · 6–8 MIN</span>
+            <span className="label-small primary-text">
+              PASO 4 · 6–8 MIN {todayProgress.dialogueCompleted ? "· ✓ LISTO HOY" : ""}
+            </span>
             <strong className="title-medium">Microdiálogos Nivel 0</strong>
             <span className="body-small on-surface-variant-text">
               5 conversaciones reales con extracción directa de <em>chunks</em> al SRS.
@@ -124,7 +177,7 @@ export function TodayDashboard({
           </div>
           <button
             type="button"
-            className="style-7 primary-container on-primary-container-text rounded animation-spring-pop"
+            className="style-7 primary-container on-primary-container-text rounded"
             onClick={() => onNavigate("night")}
           >
             Iniciar consolidación nocturna ({nightQueueCount})

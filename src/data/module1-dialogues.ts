@@ -232,9 +232,10 @@ export const MODULE1_DIALOGUES: readonly MicroDialogue[] = [
         chunks: [
           {
             text: "有",
+            lexemeId: "lex-you",
             syllables: [{ hanzi: "有", basePinyin: "you", lexicalTone: 3 }],
-            glossEs: "sí hay",
-            extractable: false,
+            glossEs: "sí hay / tener",
+            extractable: true,
           },
           { text: "。", syllables: [], glossEs: "pausa", extractable: false },
           {
@@ -558,6 +559,7 @@ export const MODULE1_DIALOGUES: readonly MicroDialogue[] = [
           },
           {
             text: "中文",
+            lexemeId: "lex-zhongwen",
             syllables: [
               { hanzi: "中", basePinyin: "zhong", lexicalTone: 1 },
               { hanzi: "文", basePinyin: "wen", lexicalTone: 2 },
@@ -822,6 +824,7 @@ export const MODULE1_DIALOGUES: readonly MicroDialogue[] = [
           { text: "！", syllables: [], glossEs: "pausa", extractable: false },
           {
             text: "再见",
+            lexemeId: "lex-zaijian",
             syllables: [
               { hanzi: "再", basePinyin: "zai", lexicalTone: 4 },
               { hanzi: "见", basePinyin: "jian", lexicalTone: 4 },

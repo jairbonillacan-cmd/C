@@ -1,16 +1,34 @@
-import { useEffect, useState } from "react";
-import type { ColorScheme, ThemeId } from "devand-ui";
-import { CharactersView } from "./components/characters/CharactersView";
-import { DialoguesView } from "./components/dialogues/DialoguesView";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { closeModal, openModal, type ColorScheme, type ThemeId } from "devand-ui";
+import { KeyboardShortcutsDialog } from "./components/layout/KeyboardShortcutsDialog";
 import { TodayDashboard, type AppRoute } from "./components/layout/TodayDashboard";
-import { MetricsView } from "./components/metrics/MetricsView";
-import { NightConsolidationView } from "./components/night/NightConsolidationView";
-import { OnboardingView } from "./components/onboarding/OnboardingView";
-import { SrsSessionView } from "./components/srs/SrsSessionView";
-import { ToneLabView } from "./components/tone-lab/ToneLabView";
 import { useDevandTheme, useDevandToasts } from "./hooks/useDevandUI";
 import { useLearningStore } from "./hooks/useLearningStore";
 import { audioPlayer } from "./services/audio/audioPlayer";
+
+const OnboardingView = lazy(() =>
+  import("./components/onboarding/OnboardingView").then((m) => ({ default: m.OnboardingView })),
+);
+const ToneLabView = lazy(() =>
+  import("./components/tone-lab/ToneLabView").then((m) => ({ default: m.ToneLabView })),
+);
+const CharactersView = lazy(() =>
+  import("./components/characters/CharactersView").then((m) => ({ default: m.CharactersView })),
+);
+const SrsSessionView = lazy(() =>
+  import("./components/srs/SrsSessionView").then((m) => ({ default: m.SrsSessionView })),
+);
+const DialoguesView = lazy(() =>
+  import("./components/dialogues/DialoguesView").then((m) => ({ default: m.DialoguesView })),
+);
+const NightConsolidationView = lazy(() =>
+  import("./components/night/NightConsolidationView").then((m) => ({
+    default: m.NightConsolidationView,
+  })),
+);
+const MetricsView = lazy(() =>
+  import("./components/metrics/MetricsView").then((m) => ({ default: m.MetricsView })),
+);
 
 const ROUTE_TITLES: Record<AppRoute, string> = {
   today: "Hoy · Protocolo Diario | C Mandarín",
@@ -27,12 +45,17 @@ export function App() {
   const { notify } = useDevandToasts();
   const [route, setRoute] = useState<AppRoute>("today");
   const [forceOnboarding, setForceOnboarding] = useState(false);
+  const shortcutsDialogRef = useRef<HTMLDialogElement | null>(null);
 
   const isNightSession = route === "night";
   const themeId = (store.state?.userSettings.themeId ?? "obsidian") as ThemeId;
   const colorScheme = (store.state?.userSettings.colorScheme ?? "system") as ColorScheme;
 
-  useDevandTheme(themeId, colorScheme, isNightSession && Boolean(store.state?.userSettings.nightModeAutoTheme ?? true));
+  useDevandTheme(
+    themeId,
+    colorScheme,
+    isNightSession && Boolean(store.state?.userSettings.nightModeAutoTheme ?? true),
+  );
 
   const showOnboarding =
     !store.loading &&
@@ -45,6 +68,25 @@ export function App() {
       ? "Inicio Nivel 0 · C Mandarín"
       : ROUTE_TITLES[route];
   }, [route, showOnboarding]);
+
+  // Global '?' shortcut to toggle the keyboard shortcuts modal
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === "?") {
+        const dialog = shortcutsDialogRef.current;
+        if (!dialog) return;
+        e.preventDefault();
+        if (dialog.open) {
+          void closeModal(dialog);
+        } else {
+          openModal(dialog);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const navigate = (next: AppRoute) => {
     audioPlayer.stop();
@@ -61,7 +103,7 @@ export function App() {
     );
   }
 
-  if (store.errorEs || !store.state || !store.metrics) {
+  if (store.errorEs || !store.state || !store.metrics || !store.todayProgress) {
     return (
       <div className="c-app-shell align-center justify-center padding-32">
         <div className="content-box border-hairline padding-24 gap-12">
@@ -75,6 +117,14 @@ export function App() {
   }
 
   const { userSettings } = store.state;
+
+  const routeFallback = (
+    <div className="c-study-stage content-box border-hairline padding-24">
+      <p className="body-medium on-surface-variant-text" style={{ margin: 0 }}>
+        Cargando módulo…
+      </p>
+    </div>
+  );
 
   return (
     <div className="c-app-shell">
@@ -175,6 +225,23 @@ export function App() {
                     Métricas
                   </button>
                 </li>
+                <li>
+                  <button
+                    type="button"
+                    className="c-nav-btn"
+                    aria-label="Ver atajos de teclado (?)"
+                    title="Atajos de teclado (?)"
+                    onClick={(e) =>
+                      shortcutsDialogRef.current &&
+                      openModal(shortcutsDialogRef.current, {
+                        originEl: e.currentTarget,
+                        variant: "radial-origin",
+                      })
+                    }
+                  >
+                    ?
+                  </button>
+                </li>
               </ul>
             </nav>
           )}
@@ -182,78 +249,86 @@ export function App() {
       </header>
 
       <main id="main-content" className="c-main" tabIndex={-1}>
-        {showOnboarding ? (
-          <OnboardingView
-            onComplete={() => {
-              setForceOnboarding(false);
-              void store.updateSettings({ onboardingCompleted: true });
-              setRoute("today");
-              notify("Protocolo Nivel 0 listo. Empieza por el Laboratorio de Tonos.", "success");
-            }}
-          />
-        ) : route === "today" ? (
-          <TodayDashboard
-            metrics={store.metrics}
-            dailyQueueCount={store.dailyQueue.length}
-            nightQueueCount={store.nightQueue.length}
-            extractedChunksCount={store.state.extractedChunks.length}
-            onNavigate={navigate}
-            onReplayOnboarding={() => setForceOnboarding(true)}
-          />
-        ) : route === "tones" ? (
-          <ToneLabView
-            trials={store.state.toneTrials}
-            playbackRate={userSettings.playbackRate}
-            onRecordTrial={store.recordToneTrial}
-            onChangeRate={(rate) => void store.updateSettings({ playbackRate: rate })}
-          />
-        ) : route === "characters" ? (
-          <CharactersView
-            cards={store.state.cards}
-            playbackRate={userSettings.playbackRate}
-          />
-        ) : route === "srs" ? (
-          <SrsSessionView
-            queue={store.dailyQueue}
-            extractedChunks={store.state.extractedChunks}
-            desiredRetention={userSettings.desiredRetention}
-            playbackRate={userSettings.playbackRate}
-            onSubmitReview={async (card, rating) => {
-              await store.submitSrsReview(card, rating, "daily");
-            }}
-            onGoToDialogues={() => navigate("dialogues")}
-          />
-        ) : route === "dialogues" ? (
-          <DialoguesView
-            cards={store.state.cards}
-            extractedChunks={store.state.extractedChunks}
-            playbackRate={userSettings.playbackRate}
-            onChangeRate={(rate) => void store.updateSettings({ playbackRate: rate })}
-            onExtractChunk={store.extractChunkToSrs}
-            onNotify={notify}
-          />
-        ) : route === "night" ? (
-          <NightConsolidationView
-            nightQueue={store.nightQueue}
-            extractedChunks={store.state.extractedChunks}
-            onSubmitNightReview={async (card, rating) => {
-              await store.submitSrsReview(card, rating, "night");
-            }}
-            onExitNightMode={() => navigate("today")}
-            onGoToDailySrs={() => navigate("srs")}
-          />
-        ) : (
-          <MetricsView
-            metrics={store.metrics}
-            settings={userSettings}
-            onUpdateSettings={store.updateSettings}
-            onExportBackup={store.exportBackupJson}
-            onImportBackup={store.importBackupJson}
-            onResetProgress={store.resetProgress}
-            onNotify={notify}
-          />
-        )}
+        <Suspense fallback={routeFallback}>
+          {showOnboarding ? (
+            <OnboardingView
+              onComplete={() => {
+                setForceOnboarding(false);
+                void store.updateSettings({ onboardingCompleted: true });
+                setRoute("today");
+                notify("Protocolo Nivel 0 listo. Empieza por el Laboratorio de Tonos.", "success");
+              }}
+            />
+          ) : route === "today" ? (
+            <TodayDashboard
+              metrics={store.metrics}
+              todayProgress={store.todayProgress}
+              dailyQueueCount={store.dailyQueue.length}
+              nightQueueCount={store.nightQueue.length}
+              extractedChunksCount={store.state.extractedChunks.length}
+              onNavigate={navigate}
+              onReplayOnboarding={() => setForceOnboarding(true)}
+            />
+          ) : route === "tones" ? (
+            <ToneLabView
+              trials={store.state.toneTrials}
+              playbackRate={userSettings.playbackRate}
+              onRecordTrial={store.recordToneTrial}
+              onChangeRate={(rate) => void store.updateSettings({ playbackRate: rate })}
+            />
+          ) : route === "characters" ? (
+            <CharactersView
+              cards={store.state.cards}
+              playbackRate={userSettings.playbackRate}
+            />
+          ) : route === "srs" ? (
+            <SrsSessionView
+              queue={store.dailyQueue}
+              extractedChunks={store.state.extractedChunks}
+              desiredRetention={userSettings.desiredRetention}
+              playbackRate={userSettings.playbackRate}
+              canUndo={store.canUndoDailyReview}
+              onSubmitReview={async (card, rating) => {
+                await store.submitSrsReview(card, rating, "daily");
+              }}
+              onUndoLastReview={store.undoLastDailyReview}
+              onNotify={notify}
+              onGoToDialogues={() => navigate("dialogues")}
+            />
+          ) : route === "dialogues" ? (
+            <DialoguesView
+              cards={store.state.cards}
+              extractedChunks={store.state.extractedChunks}
+              playbackRate={userSettings.playbackRate}
+              onChangeRate={(rate) => void store.updateSettings({ playbackRate: rate })}
+              onExtractChunk={store.extractChunkToSrs}
+              onNotify={notify}
+            />
+          ) : route === "night" ? (
+            <NightConsolidationView
+              nightQueue={store.nightQueue}
+              extractedChunks={store.state.extractedChunks}
+              onSubmitNightReview={async (card, rating) => {
+                await store.submitSrsReview(card, rating, "night");
+              }}
+              onExitNightMode={() => navigate("today")}
+              onGoToDailySrs={() => navigate("srs")}
+            />
+          ) : (
+            <MetricsView
+              metrics={store.metrics}
+              settings={userSettings}
+              onUpdateSettings={store.updateSettings}
+              onExportBackup={store.exportBackupJson}
+              onImportBackup={store.importBackupJson}
+              onResetProgress={store.resetProgress}
+              onNotify={notify}
+            />
+          )}
+        </Suspense>
       </main>
+
+      <KeyboardShortcutsDialog dialogRef={shortcutsDialogRef} />
     </div>
   );
 }

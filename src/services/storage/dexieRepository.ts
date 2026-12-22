@@ -85,10 +85,11 @@ export class DexieLearningRepository implements LearningRepository {
         await this.db.userSettings.put(settings);
       }
 
-      const cardCount = await this.db.cards.count();
-      if (cardCount === 0) {
-        const seedCards = buildInitialSeedCards(new Date(), settings.deviceId);
-        await this.db.cards.bulkPut(seedCards);
+      const existingIds = new Set(await this.db.cards.toCollection().primaryKeys());
+      const seedCards = buildInitialSeedCards(new Date(), settings.deviceId);
+      const missingSeedCards = seedCards.filter((card) => !existingIds.has(card.id));
+      if (missingSeedCards.length > 0) {
+        await this.db.cards.bulkPut(missingSeedCards);
       }
     });
 
@@ -112,6 +113,14 @@ export class DexieLearningRepository implements LearningRepository {
     await this.db.transaction("rw", this.db.cards, this.db.reviewLogs, async () => {
       await this.db.cards.put(card);
       await this.db.reviewLogs.add(log);
+    });
+    this.notifyTabs();
+  }
+
+  async undoReview(previousCard: SrsCardRecord, clientEventId: string): Promise<void> {
+    await this.db.transaction("rw", this.db.cards, this.db.reviewLogs, async () => {
+      await this.db.cards.put(previousCard);
+      await this.db.reviewLogs.where("clientEventId").equals(clientEventId).delete();
     });
     this.notifyTabs();
   }

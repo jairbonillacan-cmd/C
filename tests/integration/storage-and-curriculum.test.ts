@@ -3,6 +3,8 @@ import {
   MODULE1_COMPONENTS,
   MODULE1_DIALOGUES,
   MODULE1_LEXEMES,
+  SPANISH_MINIMAL_PAIRS,
+  VISUAL_CONFUSABLE_SETS,
   validateSeedCurriculum,
 } from "../../src/data/curriculumIndex";
 import { createNewSrsCard, reviewSrsCard } from "../../src/domain/srs/scheduler";
@@ -19,8 +21,10 @@ describe("Seed Curriculum Integrity & Local-First IndexedDB Persistence", () => 
     expect(validation.errors).toEqual([]);
     expect(validation.ok).toBe(true);
     expect(MODULE1_COMPONENTS.length).toBeGreaterThanOrEqual(15);
-    expect(MODULE1_LEXEMES.length).toBeGreaterThanOrEqual(30);
+    expect(MODULE1_LEXEMES.length).toBe(41);
     expect(MODULE1_DIALOGUES.length).toBe(5);
+    expect(SPANISH_MINIMAL_PAIRS.length).toBe(5);
+    expect(VISUAL_CONFUSABLE_SETS.length).toBe(6);
   });
 
   it("seeds, reviews, extracts dialogue chunks idempotently, and safely validates backups", async () => {
@@ -30,13 +34,24 @@ describe("Seed Curriculum Integrity & Local-First IndexedDB Persistence", () => 
       expect(initial.cards.length).toBeGreaterThan(80);
       expect(initial.userSettings.onboardingCompleted).toBe(false);
 
-      // Review one card
+      // Review one card, test atomic Undo, then re-apply review
       const firstCard = initial.cards[0]!;
       const { updatedCard, reviewLog } = reviewSrsCard({
         card: firstCard,
         rating: 3,
         sessionType: "daily",
       });
+      await repo.saveCardAndLog(updatedCard, reviewLog);
+
+      const afterFirstReview = await repo.getAllState();
+      expect(afterFirstReview.reviewLogs).toHaveLength(1);
+      expect(afterFirstReview.cards.find((c) => c.id === firstCard.id)?.reps).toBe(1);
+
+      await repo.undoReview(firstCard, reviewLog.clientEventId);
+      const afterUndo = await repo.getAllState();
+      expect(afterUndo.reviewLogs).toHaveLength(0);
+      expect(afterUndo.cards.find((c) => c.id === firstCard.id)?.reps).toBe(0);
+
       await repo.saveCardAndLog(updatedCard, reviewLog);
 
       // Extract a dialogue chunk twice (second must be idempotent)

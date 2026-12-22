@@ -15,6 +15,50 @@ import { useAccessibleDialogRef } from "../../hooks/useDevandUI";
 import { audioPlayer } from "../../services/audio/audioPlayer";
 import { FadingSyllables } from "./FadingSyllables";
 import { HanziTraceCanvas } from "./HanziTraceCanvas";
+import { VisualConfusablesDrill } from "./VisualConfusablesDrill";
+
+type LexemeFilterId =
+  | "all"
+  | "greetings"
+  | "pronouns"
+  | "people"
+  | "verbs"
+  | "food"
+  | "particles"
+  | "sandhi";
+
+const LEXEME_CLUSTER_FILTERS: Array<{ id: LexemeFilterId; label: string }> = [
+  { id: "all", label: "Todos" },
+  { id: "greetings", label: "Saludos y cortesía" },
+  { id: "pronouns", label: "Pronombres" },
+  { id: "people", label: "Personas" },
+  { id: "verbs", label: "Verbos y estudio" },
+  { id: "food", label: "Comida" },
+  { id: "particles", label: "Partículas y tiempo" },
+  { id: "sandhi", label: "Con Sandhi" },
+];
+
+function matchesLexemeCluster(lex: LexemeEntry, filter: LexemeFilterId): boolean {
+  if (filter === "all") return true;
+  if (filter === "sandhi") return hasActiveSandhi(resolveToneSandhi(lex.syllables));
+  if (filter === "greetings") return lex.clusterTag === "greetings" || lex.clusterTag === "courtesy";
+  if (filter === "verbs") {
+    return (
+      lex.clusterTag === "verbs-core" ||
+      lex.clusterTag === "communication" ||
+      lex.clusterTag === "movement" ||
+      lex.clusterTag === "study"
+    );
+  }
+  if (filter === "particles") {
+    return (
+      lex.clusterTag === "particles" ||
+      lex.clusterTag === "time" ||
+      lex.clusterTag === "numbers"
+    );
+  }
+  return lex.clusterTag === filter;
+}
 
 interface CharactersViewProps {
   cards: readonly SrsCardRecord[];
@@ -22,9 +66,11 @@ interface CharactersViewProps {
 }
 
 export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
-  const [subTab, setSubTab] = useState<"components" | "lexemes">("components");
+  const [subTab, setSubTab] = useState<"components" | "lexemes" | "confusables">("components");
   const [selectedComponent, setSelectedComponent] = useState<ComponentEntry>(MODULE1_COMPONENTS[0]!);
   const [selectedLexeme, setSelectedLexeme] = useState<LexemeEntry>(MODULE1_LEXEMES[0]!);
+  const [clusterFilter, setClusterFilter] = useState<LexemeFilterId>("all");
+  const [fadingFilter, setFadingFilter] = useState<"all" | FadingLevel>("all");
   const [previewFadingOverride, setPreviewFadingOverride] = useState<FadingLevel | "auto">("auto");
 
   // Optional micro-tracing native <dialog> using devand-ui top-layer physics
@@ -51,6 +97,16 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
     [selectedComponent.id],
   );
 
+  const filteredLexemes = useMemo(() => {
+    return MODULE1_LEXEMES.filter((lex) => {
+      if (!matchesLexemeCluster(lex, clusterFilter)) return false;
+      if (fadingFilter !== "all" && getItemFadingLevel(lex.id, cards) !== fadingFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [cards, clusterFilter, fadingFilter]);
+
   const realFadingLevel = getItemFadingLevel(selectedLexeme.id, cards);
   const activeFadingLevel: FadingLevel =
     previewFadingOverride === "auto" ? realFadingLevel : previewFadingOverride;
@@ -68,7 +124,7 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
           <h1 className="headline-medium">Descomposición de Caracteres y Componentes</h1>
         </div>
 
-        <div className="simple-container gap-8" role="tablist" aria-label="Vista de caracteres">
+        <div className="simple-container gap-8 flex-wrap" role="tablist" aria-label="Vista de caracteres">
           <button
             type="button"
             role="tab"
@@ -94,6 +150,19 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
             onClick={() => setSubTab("lexemes")}
           >
             {MODULE1_LEXEMES.length} Palabras derivadas
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === "confusables"}
+            className={
+              subTab === "confusables"
+                ? "style-7 primary-container on-primary-container-text rounded"
+                : "style-6 rounded"
+            }
+            onClick={() => setSubTab("confusables")}
+          >
+            Confusables VWFA
           </button>
         </div>
       </div>
@@ -225,39 +294,82 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
             </div>
           </article>
         </div>
+      ) : subTab === "confusables" ? (
+        <VisualConfusablesDrill playbackRate={playbackRate} onOpenTracer={openTracer} />
       ) : (
         <div className="c-grid-2">
-          {/* Lista de lexemas del Módulo 1 */}
+          {/* Lista de lexemas del Módulo 1 con filtros por familia y nivel de fading */}
           <div className="content-box border-hairline padding-16 gap-12">
-            <h2 className="title-medium">Vocabulario núcleo ({MODULE1_LEXEMES.length})</h2>
-            <p className="body-small on-surface-variant-text">
-              Intersección HSK 3.0 Nivel 1 ∩ frecuencia oral. Cada ítem evoluciona automáticamente en su nivel de <em>fading</em>.
-            </p>
-            <div className="c-lexeme-grid">
-              {MODULE1_LEXEMES.map((lex) => {
-                const isSelected = lex.id === selectedLexeme.id;
-                const lvl = getItemFadingLevel(lex.id, cards);
-                return (
+            <div className="simple-container justify-between align-center flex-wrap gap-8">
+              <h2 className="title-medium">
+                Vocabulario núcleo ({filteredLexemes.length}/{MODULE1_LEXEMES.length})
+              </h2>
+              <div className="simple-container gap-4" role="group" aria-label="Filtrar por nivel de desvanecimiento">
+                {(["all", 0, 1, 2] as const).map((lvl) => (
                   <button
-                    key={lex.id}
+                    key={`f-${String(lvl)}`}
                     type="button"
                     className={
-                      isSelected
-                        ? "c-lexeme-tile style-7 primary-container on-primary-container-text rounded"
-                        : "c-lexeme-tile style-6 rounded"
+                      fadingFilter === lvl
+                        ? "style-2 rounded primary-container on-primary-container-text"
+                        : "style-6 rounded"
                     }
-                    onClick={() => setSelectedLexeme(lex)}
+                    style={{ padding: "3px 9px", fontSize: 12 }}
+                    onClick={() => setFadingFilter(lvl)}
                   >
-                    <span className="c-hanzi-md" lang="zh-Hans">
-                      {lex.hanzi}
-                    </span>
-                    <span className="label-small" style={{ opacity: 0.85 }}>
-                      {lex.meaningEs.split("/")[0]?.trim()} · N{lvl}
-                    </span>
+                    {lvl === "all" ? "Todos" : `N${lvl}`}
                   </button>
-                );
-              })}
+                ))}
+              </div>
             </div>
+            <div className="simple-container gap-6 flex-wrap" role="group" aria-label="Filtrar por familia semántica">
+              {LEXEME_CLUSTER_FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  className={
+                    clusterFilter === f.id
+                      ? "style-2 rounded primary-container on-primary-container-text"
+                      : "style-6 rounded"
+                  }
+                  style={{ padding: "4px 10px", fontSize: 12 }}
+                  onClick={() => setClusterFilter(f.id)}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            {filteredLexemes.length === 0 ? (
+              <p className="body-small on-surface-variant-text">
+                Ninguna palabra coincide con el filtro actual. Prueba cambiar el nivel de fading o la familia.
+              </p>
+            ) : (
+              <div className="c-lexeme-grid">
+                {filteredLexemes.map((lex) => {
+                  const isSelected = lex.id === selectedLexeme.id;
+                  const lvl = getItemFadingLevel(lex.id, cards);
+                  return (
+                    <button
+                      key={lex.id}
+                      type="button"
+                      className={
+                        isSelected
+                          ? "c-lexeme-tile style-7 primary-container on-primary-container-text rounded"
+                          : "c-lexeme-tile style-6 rounded"
+                      }
+                      onClick={() => setSelectedLexeme(lex)}
+                    >
+                      <span className="c-hanzi-md" lang="zh-Hans">
+                        {lex.hanzi}
+                      </span>
+                      <span className="label-small" style={{ opacity: 0.85 }}>
+                        {lex.meaningEs.split("/")[0]?.trim()} · N{lvl}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Ficha de anatomía fono-semántica del lexema */}

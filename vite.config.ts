@@ -36,6 +36,34 @@ export default defineConfig({
     target: "es2022",
     cssMinify: false,
     sourcemap: false,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: "vendor-react",
+              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              priority: 30,
+            },
+            {
+              name: "vendor-storage",
+              test: /node_modules[\\/](dexie|zod)[\\/]/,
+              priority: 20,
+            },
+            {
+              name: "vendor-srs",
+              test: /node_modules[\\/](ts-fsrs)[\\/]/,
+              priority: 20,
+            },
+            {
+              name: "vendor-ui",
+              test: /node_modules[\\/](devand-ui)[\\/]/,
+              priority: 15,
+            },
+          ],
+        },
+      },
+    },
   },
   test: {
     globals: true,
