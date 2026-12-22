@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  LEXEME_BY_ID,
   MODULE1_COMPONENTS,
   MODULE1_DIALOGUES,
+  MODULE1_GRAMMAR_PATTERNS,
   MODULE1_LEXEMES,
+  QUICK_READINGS,
   SPANISH_MINIMAL_PAIRS,
   VISUAL_CONFUSABLE_SETS,
   validateSeedCurriculum,
@@ -25,6 +28,23 @@ describe("Seed Curriculum Integrity & Local-First IndexedDB Persistence", () => 
     expect(MODULE1_DIALOGUES.length).toBe(5);
     expect(SPANISH_MINIMAL_PAIRS.length).toBe(5);
     expect(VISUAL_CONFUSABLE_SETS.length).toBe(6);
+    expect(MODULE1_GRAMMAR_PATTERNS.length).toBe(6);
+    for (const pat of MODULE1_GRAMMAR_PATTERNS) {
+      expect(pat.exercises.length).toBe(3);
+      for (const ex of pat.exercises) {
+        expect(ex.tokens.map((t) => t.hanzi).join("")).toBe(ex.targetHanzi);
+      }
+    }
+    expect(QUICK_READINGS.length).toBe(3);
+    for (const qr of QUICK_READINGS) {
+      for (const s of qr.sentences) {
+        for (const c of s.chunks) {
+          if (c.lexemeId) {
+            expect(LEXEME_BY_ID.has(c.lexemeId)).toBe(true);
+          }
+        }
+      }
+    }
   });
 
   it("seeds, reviews, extracts dialogue chunks idempotently, and safely validates backups", async () => {
@@ -88,10 +108,25 @@ describe("Seed Curriculum Integrity & Local-First IndexedDB Persistence", () => 
       const secondExtract = await repo.extractDialogueChunk(chunk, [chunkCard]);
       expect(secondExtract.alreadyExists).toBe(true);
 
-      // Export & validate backup
+      // Record a Grammar Pattern attempt (Dexie v2 table)
+      await repo.addPatternAttempt({
+        clientEventId: "pat-evt-1",
+        patternId: "pat-shi",
+        exerciseId: "pat-shi-1",
+        correct: true,
+        createdAt: nowIso,
+      });
+
+      // Export & validate v2 backup + verify v1 backward compatibility
       const beforeExport = await repo.getAllState();
+      expect(beforeExport.patternAttempts).toHaveLength(1);
       const json = serializeBackup(beforeExport);
       expect(parseAndValidateBackup(json).ok).toBe(true);
+
+      const v1Compat = JSON.parse(json) as Record<string, unknown>;
+      v1Compat.schemaVersion = 1;
+      delete v1Compat.patternAttempts;
+      expect(parseAndValidateBackup(JSON.stringify(v1Compat)).ok).toBe(true);
 
       // Reject malformed / invalid schema without touching DB
       const badImport = await importValidatedBackup(repo, '{"schemaVersion":99,"cards":"bad"}');
@@ -108,6 +143,7 @@ describe("Seed Curriculum Integrity & Local-First IndexedDB Persistence", () => 
       if (restored.ok) {
         expect(restored.state.reviewLogs).toHaveLength(1);
         expect(restored.state.extractedChunks).toHaveLength(1);
+        expect(restored.state.patternAttempts).toHaveLength(1);
       }
     } finally {
       await repo.close();

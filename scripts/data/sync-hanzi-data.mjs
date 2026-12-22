@@ -13,6 +13,7 @@ const dataFiles = [
   "module1-components.ts",
   "module1-lexemes.ts",
   "module1-dialogues.ts",
+  "module1-patterns.ts",
   "trainingExtras.ts",
 ];
 

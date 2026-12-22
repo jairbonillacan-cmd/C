@@ -5,13 +5,14 @@ const MAX_BACKUP_BYTES = 10 * 1024 * 1024; // 10 MB hard cap (NFR-06)
 
 export function serializeBackup(state: FullLearningState): string {
   const payload: BackupPayload = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     exportedAt: new Date().toISOString(),
     deviceId: state.userSettings.deviceId,
     cards: state.cards,
     reviewLogs: state.reviewLogs,
     toneTrials: state.toneTrials,
     extractedChunks: state.extractedChunks,
+    patternAttempts: state.patternAttempts,
     userSettings: state.userSettings,
   };
   return JSON.stringify(payload, null, 2);
@@ -68,6 +69,7 @@ export async function importValidatedBackup(
     reviewLogs: parsed.payload.reviewLogs,
     toneTrials: parsed.payload.toneTrials,
     extractedChunks: parsed.payload.extractedChunks,
+    patternAttempts: parsed.payload.patternAttempts ?? [],
     userSettings: parsed.payload.userSettings,
   };
 

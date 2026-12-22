@@ -3,6 +3,7 @@ import type {
   LearningMetricsSnapshot,
   TodaySessionProgress,
 } from "../../domain/metrics/learningMetrics";
+import type { WeeklyDayActivity } from "../../domain/metrics/skillRadar";
 
 export type AppRoute =
   | "today"
@@ -16,6 +17,7 @@ export type AppRoute =
 interface TodayDashboardProps {
   metrics: LearningMetricsSnapshot;
   todayProgress: TodaySessionProgress;
+  weeklyActivity: readonly WeeklyDayActivity[];
   dailyQueueCount: number;
   nightQueueCount: number;
   extractedChunksCount: number;
@@ -26,6 +28,7 @@ interface TodayDashboardProps {
 export function TodayDashboard({
   metrics,
   todayProgress,
+  weeklyActivity,
   dailyQueueCount,
   nightQueueCount,
   extractedChunksCount,
@@ -87,6 +90,32 @@ export function TodayDashboard({
               style={{ inlineSize: `${sessionPct}%`, transition: "inline-size 240ms var(--ease-out)" }}
             />
           </div>
+
+          {weeklyActivity.length > 0 && (
+            <div className="simple-container direction-column gap-4 top-margin-4">
+              <span className="label-small on-surface-variant-text">
+                Ritmo sereno de esta semana (sin contador de rachas):
+              </span>
+              <div className="c-week-strip" role="list" aria-label="Actividad de esta semana">
+                {weeklyActivity.map((day) => (
+                  <div
+                    key={day.dateKey}
+                    role="listitem"
+                    className={`c-week-day ${day.isToday ? "c-week-day--today" : ""}`}
+                    aria-label={`${day.labelEs} (${day.dateKey}): ${
+                      day.active ? `${day.actionsCount} interacciones` : "sin actividad"
+                    }`}
+                  >
+                    <span>{day.labelEs}</span>
+                    <span
+                      className={`c-week-dot ${day.active ? "c-week-dot--active" : ""}`}
+                      aria-hidden="true"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="c-protocol-grid top-margin-8">
@@ -153,9 +182,9 @@ export function TodayDashboard({
             <span className="label-small primary-text">
               PASO 4 · 6–8 MIN {todayProgress.dialogueCompleted ? "· ✓ LISTO HOY" : ""}
             </span>
-            <strong className="title-medium">Microdiálogos Nivel 0</strong>
+            <strong className="title-medium">Diálogos, Lectura i+1 y Patrones</strong>
             <span className="body-small on-surface-variant-text">
-              5 conversaciones reales con extracción directa de <em>chunks</em> al SRS.
+              5 diálogos + lectura calibrada por FSRS + construcción de 6 patrones.
             </span>
             <span className="label-small tabular-nums" style={{ marginTop: "auto" }}>
               {extractedChunksCount} chunks extraídos →

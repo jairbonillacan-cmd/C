@@ -247,14 +247,24 @@ export const UserSettingsSchema = z.object({
   updatedAt: z.string().datetime(),
 });
 
+export const PatternAttemptRecordSchema = z.object({
+  id: z.number().int().positive().optional(),
+  clientEventId: z.string().min(1).max(120),
+  patternId: z.string().min(1).max(80),
+  exerciseId: z.string().min(1).max(80),
+  correct: z.boolean(),
+  createdAt: z.string().datetime(),
+});
+
 export const BackupPayloadSchema = z.object({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.union([z.literal(1), z.literal(2)]),
   exportedAt: z.string().datetime(),
   deviceId: z.string().min(1).max(80),
   cards: z.array(SrsCardRecordSchema).max(50000),
   reviewLogs: z.array(SrsReviewLogRecordSchema).max(250000),
   toneTrials: z.array(ToneTrialRecordSchema).max(250000),
   extractedChunks: z.array(ExtractedChunkRecordSchema).max(20000),
+  patternAttempts: z.array(PatternAttemptRecordSchema).max(100000).default([]),
   userSettings: UserSettingsSchema,
 });
 
@@ -264,5 +274,6 @@ export type ComponentEntry = z.infer<typeof ComponentEntrySchema>;
 export type LexemeEntry = z.infer<typeof LexemeEntrySchema>;
 export type MicroDialogue = z.infer<typeof MicroDialogueSchema>;
 export type ExtractedChunkRecord = z.infer<typeof ExtractedChunkRecordSchema>;
+export type PatternAttemptRecord = z.infer<typeof PatternAttemptRecordSchema>;
 export type UserSettings = z.infer<typeof UserSettingsSchema>;
 export type BackupPayload = z.infer<typeof BackupPayloadSchema>;

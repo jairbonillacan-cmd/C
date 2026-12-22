@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { COMPONENT_BY_ID, LEXEME_BY_ID } from "../../data/curriculumIndex";
 import type { ExtractedChunkRecord } from "../../data/schemas";
 import { resolveToneSandhi } from "../../domain/phonology/toneSandhi";
 import type { SrsCardRecord, SrsRatingValue } from "../../domain/srs/scheduler";
 import { audioPlayer } from "../../services/audio/audioPlayer";
+import { SegmentedProgressBar } from "../layout/SegmentedProgressBar";
 
 interface NightConsolidationViewProps {
   nightQueue: readonly SrsCardRecord[];
@@ -85,15 +86,44 @@ export function NightConsolidationView({
     }
   }, [currentCard?.id, currentItem]);
 
-  const handleRate = async (rating: SrsRatingValue) => {
-    if (!currentCard) return;
-    await onSubmitNightReview(currentCard, rating);
-    setReviewedInSession((n) => n + 1);
-    setRevealed(false);
-  };
+  const handleRate = useCallback(
+    async (rating: SrsRatingValue) => {
+      if (!currentCard) return;
+      await onSubmitNightReview(currentCard, rating);
+      setReviewedInSession((n) => n + 1);
+      setRevealed(false);
+    },
+    [currentCard, onSubmitNightReview],
+  );
+
+  // Keyboard shortcuts for effortless pre-sleep review (Space/Enter reveal, R audio, 1/2/3 rate)
+  useEffect(() => {
+    if (!currentCard || !currentItem) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if ((e.key === "r" || e.key === "R") && currentItem.syllables.length > 0) {
+        e.preventDefault();
+        void audioPlayer.play({
+          text: currentItem.hanzi,
+          audioKey: currentItem.audioKey,
+          syllables: currentItem.syllables,
+          rate: 0.85,
+        });
+      } else if (!revealed && (e.key === " " || e.key === "Enter")) {
+        e.preventDefault();
+        setRevealed(true);
+      } else if (revealed && (e.key === "1" || e.key === "2" || e.key === "3")) {
+        e.preventDefault();
+        void handleRate(Number(e.key) as SrsRatingValue);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [currentCard, currentItem, handleRate, revealed]);
 
   const mins = Math.floor(elapsedSec / 60);
   const secs = String(elapsedSec % 60).padStart(2, "0");
+  const totalTonight = Math.max(1, reviewedInSession + nightQueue.length);
 
   return (
     <section className="c-study-stage simple-container direction-column gap-20">
@@ -111,6 +141,14 @@ export function NightConsolidationView({
           </button>
         </div>
       </div>
+
+      {(nightQueue.length > 0 || reviewedInSession > 0) && (
+        <SegmentedProgressBar
+          completed={reviewedInSession}
+          total={totalTonight}
+          labelEs="Avance de la consolidación nocturna"
+        />
+      )}
 
       {!currentCard || !currentItem ? (
         <div className="content-box border-hairline padding-24 gap-16">

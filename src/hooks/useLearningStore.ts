@@ -1,9 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ExtractedChunkRecord, UserSettings } from "../data/schemas";
+import type {
+  ExtractedChunkRecord,
+  PatternAttemptRecord,
+  UserSettings,
+} from "../data/schemas";
 import {
   computeLearningMetrics,
   computeTodaySessionProgress,
 } from "../domain/metrics/learningMetrics";
+import {
+  computePatternMastery,
+  computeSkillRadar,
+  computeWeeklyActivityStrip,
+} from "../domain/metrics/skillRadar";
 import type { ToneTrialRecord } from "../domain/phonology/tonePairs";
 import { buildInterleavedQueue } from "../domain/srs/interleaver";
 import { selectNightConsolidationQueue } from "../domain/srs/nightMode";
@@ -81,6 +90,23 @@ export function useLearningStore() {
         createdAt: new Date().toISOString(),
       };
       await repoRef.current.addToneTrial(entry);
+      await reload();
+    },
+    [reload],
+  );
+
+  const recordPatternAttempt = useCallback(
+    async (attempt: Omit<PatternAttemptRecord, "id" | "clientEventId" | "createdAt">) => {
+      if (!repoRef.current) return;
+      const entry: PatternAttemptRecord = {
+        ...attempt,
+        clientEventId:
+          typeof crypto !== "undefined" && "randomUUID" in crypto
+            ? crypto.randomUUID()
+            : `pat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        createdAt: new Date().toISOString(),
+      };
+      await repoRef.current.addPatternAttempt(entry);
       await reload();
     },
     [reload],
@@ -263,16 +289,45 @@ export function useLearningStore() {
     });
   }, [dailyQueue.length, nightQueue.length, state]);
 
+  const patternMastery = useMemo(() => {
+    if (!state) return {};
+    return computePatternMastery(state.patternAttempts);
+  }, [state]);
+
+  const skillRadar = useMemo(() => {
+    if (!state || !metrics) return [];
+    return computeSkillRadar({
+      metrics,
+      cards: state.cards,
+      toneTrials: state.toneTrials,
+      extractedChunks: state.extractedChunks,
+      patternAttempts: state.patternAttempts,
+    });
+  }, [metrics, state]);
+
+  const weeklyActivity = useMemo(() => {
+    if (!state) return [];
+    return computeWeeklyActivityStrip({
+      reviewLogs: state.reviewLogs,
+      toneTrials: state.toneTrials,
+      patternAttempts: state.patternAttempts,
+    });
+  }, [state]);
+
   return {
     state,
     loading,
     errorEs,
     metrics,
     todayProgress,
+    skillRadar,
+    weeklyActivity,
+    patternMastery,
     dailyQueue,
     nightQueue,
     canUndoDailyReview,
     recordToneTrial,
+    recordPatternAttempt,
     submitSrsReview,
     undoLastDailyReview,
     extractChunkToSrs,

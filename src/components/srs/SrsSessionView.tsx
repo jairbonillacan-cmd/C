@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   COMPONENT_BY_ID,
   LEXEME_BY_ID,
   MODULE1_LEXEMES,
+  getLexemesUsingComponent,
 } from "../../data/curriculumIndex";
 import type { ExtractedChunkRecord } from "../../data/schemas";
 import { getFadingLabelEs } from "../../domain/orthography/pinyinFading";
+import { computeContourSimilarity } from "../../domain/phonology/pitchDsp";
+import { samplePhraseContour } from "../../domain/phonology/toneContours";
 import {
+  getToneSymbol,
   hasActiveSandhi,
   resolveToneSandhi,
   type SyllableInput,
@@ -18,7 +22,13 @@ import {
   type SrsRatingValue,
 } from "../../domain/srs/scheduler";
 import { audioPlayer } from "../../services/audio/audioPlayer";
+import {
+  LivePitchTracker,
+  type LivePitchSnapshot,
+  type PitchTrackerState,
+} from "../../services/audio/pitchTracker";
 import { FadingSyllables } from "../characters/FadingSyllables";
+import { SegmentedProgressBar } from "../layout/SegmentedProgressBar";
 import { ToneContourCanvas } from "../tone-lab/ToneContourCanvas";
 
 interface SrsSessionViewProps {
@@ -64,8 +74,16 @@ export function SrsSessionView({
   onGoToDialogues,
 }: SrsSessionViewProps) {
   const [revealed, setRevealed] = useState(false);
+  const [hintShown, setHintShown] = useState(false);
+  const [showAnatomy, setShowAnatomy] = useState(false);
   const [pickedOption, setPickedOption] = useState<string | null>(null);
   const [completedCount, setCompletedCount] = useState(0);
+
+  // Optional 100% local on-card pitch verification (Lemma-inspired, AudioWorklet + Pitchy)
+  const trackerRef = useRef<LivePitchTracker | null>(null);
+  const [micState, setMicState] = useState<PitchTrackerState>("idle");
+  const [micMessage, setMicMessage] = useState<string | null>(null);
+  const [pitchSnapshot, setPitchSnapshot] = useState<LivePitchSnapshot | null>(null);
 
   const currentCard = queue[0] ?? null;
 
@@ -120,11 +138,24 @@ export function SrsSessionView({
     };
   }, [chunkMap, currentCard]);
 
-  // Reset card reveal state whenever the front card changes
+  // Reset card reveal/scaffolding/mic state whenever the front card changes
   useEffect(() => {
     setRevealed(false);
+    setHintShown(false);
+    setShowAnatomy(false);
     setPickedOption(null);
+    trackerRef.current?.stop();
+    setMicState("idle");
+    setMicMessage(null);
+    setPitchSnapshot(null);
   }, [currentCard?.id]);
+
+  // Ensure microphone stops on unmount
+  useEffect(() => {
+    return () => {
+      trackerRef.current?.stop();
+    };
+  }, []);
 
   // Distractors for audio-first or cloze active recognition
   const distractors = useMemo(() => {
@@ -202,6 +233,9 @@ export function SrsSessionView({
       if (e.key === "r" || e.key === "R") {
         e.preventDefault();
         void playCardAudio();
+      } else if (!revealed && (e.key === "p" || e.key === "P")) {
+        e.preventDefault();
+        setHintShown(true);
       } else if (!revealed && (e.key === " " || e.key === "Enter")) {
         e.preventDefault();
         setRevealed(true);
@@ -213,6 +247,59 @@ export function SrsSessionView({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [canUndo, currentCard, handleRate, handleUndo, onUndoLastReview, playCardAudio, revealed]);
+
+  const resolvedSyllables = useMemo(
+    () =>
+      currentCard && content && currentCard.itemType !== "component"
+        ? resolveToneSandhi(content.syllables)
+        : [],
+    [content, currentCard],
+  );
+
+  const currentLexeme =
+    currentCard?.itemType === "lexeme" ? LEXEME_BY_ID.get(currentCard.itemId) : undefined;
+  const currentComponent =
+    currentCard?.itemType === "component" ? COMPONENT_BY_ID.get(currentCard.itemId) : undefined;
+
+  const relatedLexemes = useMemo(() => {
+    if (!currentLexeme) return [];
+    const primaryCompId = currentLexeme.components[0]?.componentId;
+    if (!primaryCompId) return [];
+    return getLexemesUsingComponent(primaryCompId)
+      .filter((l) => l.id !== currentLexeme.id)
+      .slice(0, 4);
+  }, [currentLexeme]);
+
+  const referenceChao = useMemo(
+    () =>
+      resolvedSyllables.length > 0
+        ? samplePhraseContour(resolvedSyllables, 18).map((p) => p.pitch)
+        : [],
+    [resolvedSyllables],
+  );
+
+  const pitchSimilarity = useMemo(() => {
+    if (!pitchSnapshot || referenceChao.length === 0) return null;
+    return computeContourSimilarity(referenceChao, pitchSnapshot.chaoSeries);
+  }, [pitchSnapshot, referenceChao]);
+
+  const hintTextEs = useMemo(() => {
+    if (currentLexeme) {
+      const compCues = currentLexeme.components
+        .map((c) => {
+          const comp = COMPONENT_BY_ID.get(c.componentId);
+          return `${comp?.glyph ?? c.charGlyph} (${comp?.nameEs ?? c.role})`;
+        })
+        .join(" + ");
+      const toneMarks = resolvedSyllables.map((s) => getToneSymbol(s.surfaceTone)).join(" ");
+      return `Bloques: ${compCues} · Tonos: ${toneMarks}`;
+    }
+    if (currentComponent) {
+      return `Radical ${currentComponent.radicalCode} · ${currentComponent.strokeCount} trazos`;
+    }
+    const toneMarks = resolvedSyllables.map((s) => getToneSymbol(s.surfaceTone)).join(" ");
+    return `${resolvedSyllables.length} sílabas · Contorno: ${toneMarks}`;
+  }, [currentComponent, currentLexeme, resolvedSyllables]);
 
   if (!currentCard || !content) {
     return (
@@ -246,8 +333,25 @@ export function SrsSessionView({
     );
   }
 
-  const resolvedSyllables =
-    currentCard.itemType !== "component" ? resolveToneSandhi(content.syllables) : [];
+  const toggleCardMic = async () => {
+    if (micState === "listening") {
+      trackerRef.current?.stop();
+      setMicState("idle");
+      setMicMessage(null);
+      return;
+    }
+    if (!trackerRef.current) {
+      trackerRef.current = new LivePitchTracker();
+    }
+    setMicMessage(null);
+    await trackerRef.current.start(
+      (snap) => setPitchSnapshot(snap),
+      (nextState, msg) => {
+        setMicState(nextState);
+        setMicMessage(msg ?? null);
+      },
+    );
+  };
 
   const clozeSentence =
     content.sentenceHanzi && content.clozeTargetHanzi
@@ -281,6 +385,12 @@ export function SrsSessionView({
           </span>
         </div>
       </div>
+
+      <SegmentedProgressBar
+        completed={completedCount}
+        total={completedCount + queue.length}
+        labelEs="Progreso de la sesión SRS"
+      />
 
       <article className="content-box border-hairline padding-24 gap-20">
         <div className="simple-container justify-between align-center flex-wrap gap-8">
@@ -386,13 +496,31 @@ export function SrsSessionView({
           )}
 
           {!revealed && (
-            <button
-              type="button"
-              className="style-7 primary-container on-primary-container-text rounded top-margin-8"
-              onClick={() => setRevealed(true)}
-            >
-              Revelar respuesta (Espacio / Enter)
-            </button>
+            <div className="simple-container direction-column align-center gap-8 top-margin-8">
+              {hintShown && (
+                <div className="content-box surface-container padding-12 body-small" aria-live="polite">
+                  <strong>Pista de andamiaje:</strong> {hintTextEs}
+                </div>
+              )}
+              <div className="simple-container gap-8 flex-wrap justify-center">
+                {!hintShown && (
+                  <button
+                    type="button"
+                    className="style-6 rounded"
+                    onClick={() => setHintShown(true)}
+                  >
+                    Pista suave (P)
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="style-7 primary-container on-primary-container-text rounded"
+                  onClick={() => setRevealed(true)}
+                >
+                  Revelar respuesta (Espacio / Enter)
+                </button>
+              </div>
+            </div>
           )}
         </div>
 
@@ -466,8 +594,81 @@ export function SrsSessionView({
               {resolvedSyllables.length > 0 && (
                 <ToneContourCanvas
                   syllables={resolvedSyllables}
+                  userChaoSeries={pitchSnapshot?.chaoSeries}
                   labelEs={`Contorno tonal para ${content.hanzi}`}
                 />
+              )}
+
+              {/* Herramientas en tarjeta inspiradas en Lemma: Anatomía + Micrófono F0 100% local */}
+              <div className="simple-container gap-8 flex-wrap">
+                {currentLexeme && (
+                  <button
+                    type="button"
+                    className="style-6 rounded"
+                    aria-expanded={showAnatomy}
+                    onClick={() => setShowAnatomy((v) => !v)}
+                  >
+                    {showAnatomy ? "Ocultar anatomía" : "Anatomía y relacionadas"}
+                  </button>
+                )}
+                {resolvedSyllables.length > 0 && (
+                  <button
+                    type="button"
+                    className={
+                      micState === "listening"
+                        ? "style-7 primary-container on-primary-container-text rounded"
+                        : "style-6 rounded"
+                    }
+                    onClick={() => void toggleCardMic()}
+                  >
+                    {micState === "listening"
+                      ? "Detener micrófono F0"
+                      : "Comprobar mi tono (mic local)"}
+                  </button>
+                )}
+              </div>
+
+              {micState === "listening" && (
+                <div className="simple-container gap-12 flex-wrap body-small tabular-nums">
+                  <span>
+                    F0:{" "}
+                    <strong>
+                      {pitchSnapshot?.currentHz ? `${Math.round(pitchSnapshot.currentHz)} Hz` : "habla ahora…"}
+                    </strong>
+                  </span>
+                  {pitchSimilarity !== null && (
+                    <span style={{ color: "var(--c-tone-2)" }}>
+                      Similitud de curva: <strong>{pitchSimilarity}%</strong>
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {micMessage && (
+                <p className="body-small on-surface-variant-text" style={{ margin: 0 }}>
+                  {micMessage}
+                </p>
+              )}
+
+              {showAnatomy && currentLexeme && (
+                <div className="content-box border-hairline padding-12 gap-8">
+                  <span className="label-small primary-text">DESCOMPOSICIÓN DEL CARÁCTER</span>
+                  {currentLexeme.components.map((c, idx) => {
+                    const comp = COMPONENT_BY_ID.get(c.componentId);
+                    return (
+                      <p key={idx} className="body-small" style={{ margin: 0 }}>
+                        <strong lang="zh-Hans">{comp?.glyph ?? c.charGlyph}</strong> ({comp?.nameEs} ·{" "}
+                        {c.role}): {c.noteEs}
+                      </p>
+                    );
+                  })}
+                  {relatedLexemes.length > 0 && (
+                    <div className="body-small on-surface-variant-text">
+                      <strong>Comparten componente:</strong>{" "}
+                      {relatedLexemes.map((r) => `${r.hanzi} (${r.meaningEs.split("/")[0]?.trim()})`).join(" · ")}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
 

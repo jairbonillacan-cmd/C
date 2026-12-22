@@ -1,4 +1,8 @@
-import type { ExtractedChunkRecord, UserSettings } from "../../data/schemas";
+import type {
+  ExtractedChunkRecord,
+  PatternAttemptRecord,
+  UserSettings,
+} from "../../data/schemas";
 import type { ToneTrialRecord } from "../../domain/phonology/tonePairs";
 import type { SrsCardRecord, SrsReviewLogRecord } from "../../domain/srs/scheduler";
 
@@ -7,6 +11,7 @@ export interface FullLearningState {
   reviewLogs: SrsReviewLogRecord[];
   toneTrials: ToneTrialRecord[];
   extractedChunks: ExtractedChunkRecord[];
+  patternAttempts: PatternAttemptRecord[];
   userSettings: UserSettings;
 }
 
@@ -21,6 +26,7 @@ export interface LearningRepository {
   undoReview(previousCard: SrsCardRecord, clientEventId: string): Promise<void>;
   upsertCards(cards: SrsCardRecord[]): Promise<void>;
   addToneTrial(trial: ToneTrialRecord): Promise<void>;
+  addPatternAttempt(attempt: PatternAttemptRecord): Promise<void>;
   extractDialogueChunk(
     chunk: ExtractedChunkRecord,
     newCards: SrsCardRecord[],

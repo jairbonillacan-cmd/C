@@ -6,6 +6,7 @@ import {
 import { MODULE1_COMPONENTS } from "./module1-components";
 import { MODULE1_DIALOGUES } from "./module1-dialogues";
 import { MODULE1_LEXEMES } from "./module1-lexemes";
+import { MODULE1_GRAMMAR_PATTERNS, QUICK_READINGS } from "./module1-patterns";
 import { SPANISH_MINIMAL_PAIRS, VISUAL_CONFUSABLE_SETS } from "./trainingExtras";
 import {
   ComponentEntrySchema,
@@ -28,6 +29,8 @@ export {
   MODULE1_COMPONENTS,
   MODULE1_LEXEMES,
   MODULE1_DIALOGUES,
+  MODULE1_GRAMMAR_PATTERNS,
+  QUICK_READINGS,
   SPANISH_MINIMAL_PAIRS,
   VISUAL_CONFUSABLE_SETS,
 };

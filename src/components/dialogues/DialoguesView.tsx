@@ -7,18 +7,31 @@ import {
 } from "../../data/curriculumIndex";
 import type { ExtractedChunkRecord, MicroDialogue } from "../../data/schemas";
 import { getItemFadingLevel } from "../../domain/metrics/learningMetrics";
+import type { PatternMasteryStat } from "../../domain/metrics/skillRadar";
+import {
+  getFamiliarityLabelEs,
+  getItemFamiliarity,
+} from "../../domain/orthography/familiarity";
 import { renderSyllableCue, type FadingLevel } from "../../domain/orthography/pinyinFading";
 import { hasActiveSandhi, resolveToneSandhi } from "../../domain/phonology/toneSandhi";
 import type { SrsCardRecord } from "../../domain/srs/scheduler";
 import { useAccessibleDialogRef } from "../../hooks/useDevandUI";
 import { audioPlayer } from "../../services/audio/audioPlayer";
 import { ToneContourCanvas } from "../tone-lab/ToneContourCanvas";
+import { GrammarPatternsView } from "./GrammarPatternsView";
+import { QuickPracticeReader } from "./QuickPracticeReader";
 
 interface DialoguesViewProps {
   cards: readonly SrsCardRecord[];
   extractedChunks: readonly ExtractedChunkRecord[];
+  patternMastery: Readonly<Record<string, PatternMasteryStat>>;
   playbackRate: 0.8 | 1;
   onChangeRate: (rate: 0.8 | 1) => void;
+  onRecordPatternAttempt: (attempt: {
+    patternId: string;
+    exerciseId: string;
+    correct: boolean;
+  }) => Promise<void>;
   onExtractChunk: (params: {
     dialogueId: string;
     turnId: string;
@@ -47,11 +60,14 @@ interface InspectedChunkState {
 export function DialoguesView({
   cards,
   extractedChunks,
+  patternMastery,
   playbackRate,
   onChangeRate,
+  onRecordPatternAttempt,
   onExtractChunk,
   onNotify,
 }: DialoguesViewProps) {
+  const [sectionTab, setSectionTab] = useState<"dialogues" | "quick" | "patterns">("dialogues");
   const [selectedId, setSelectedId] = useState(MODULE1_DIALOGUES[0]!.id);
   const [readingMode, setReadingMode] = useState<ReadingMode>("progress");
   const [showTranslations, setShowTranslations] = useState(false);
@@ -173,16 +189,19 @@ export function DialoguesView({
   const inspectedAlreadyExtracted = inspected
     ? extractedIdSet.has(`chunk:${inspected.dialogueId}:${inspected.chunk.text}`)
     : false;
+  const inspectedFamiliarity = inspected
+    ? getItemFamiliarity(inspected.chunk.lexemeId, cards)
+    : "unseen";
 
   return (
     <section className="simple-container direction-column gap-24">
       <div className="simple-container justify-between align-center flex-wrap gap-12">
         <div>
-          <span className="label-medium primary-text">BLOQUE 4 · INPUT COMPRENSIBLE CONTEXTUAL</span>
-          <h1 className="headline-medium">Microdiálogos de supervivencia (Nivel 0–1)</h1>
+          <span className="label-medium primary-text">BLOQUE 4 · INPUT COMPRENSIBLE Y PRODUCCIÓN</span>
+          <h1 className="headline-medium">Microdiálogos de supervivencia, Lectura i+1 y Patrones</h1>
         </div>
 
-        <div className="simple-container gap-8 flex-wrap">
+        <div className="simple-container gap-8 flex-wrap align-center">
           <button
             type="button"
             className="style-6 rounded"
@@ -190,17 +209,114 @@ export function DialoguesView({
           >
             Velocidad: {playbackRate}×
           </button>
-          <button
-            type="button"
-            className="style-6 rounded"
-            aria-pressed={showTranslations}
-            onClick={() => setShowTranslations((v) => !v)}
-          >
-            {showTranslations ? "Ocultar traducción ES" : "Mostrar traducción ES"}
-          </button>
+          {sectionTab !== "patterns" && (
+            <button
+              type="button"
+              className="style-6 rounded"
+              aria-pressed={showTranslations}
+              onClick={() => setShowTranslations((v) => !v)}
+            >
+              {showTranslations ? "Ocultar traducción ES" : "Mostrar traducción ES"}
+            </button>
+          )}
         </div>
       </div>
 
+      {/* Pestañas principales del bloque 4 */}
+      <div className="simple-container gap-8 flex-wrap" role="tablist" aria-label="Modos de comprensión y patrones">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={sectionTab === "dialogues"}
+          className={
+            sectionTab === "dialogues"
+              ? "style-7 primary-container on-primary-container-text rounded"
+              : "style-6 rounded"
+          }
+          onClick={() => setSectionTab("dialogues")}
+        >
+          Microdiálogos (5)
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={sectionTab === "quick"}
+          className={
+            sectionTab === "quick"
+              ? "style-7 primary-container on-primary-container-text rounded"
+              : "style-6 rounded"
+          }
+          onClick={() => setSectionTab("quick")}
+        >
+          Lectura Rápida (i+1)
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={sectionTab === "patterns"}
+          className={
+            sectionTab === "patterns"
+              ? "style-7 primary-container on-primary-container-text rounded"
+              : "style-6 rounded"
+          }
+          onClick={() => setSectionTab("patterns")}
+        >
+          Patrones (6)
+        </button>
+      </div>
+
+      {sectionTab === "quick" && (
+        <QuickPracticeReader
+          cards={cards}
+          extractedIdSet={extractedIdSet}
+          playbackRate={playbackRate}
+          readingMode={readingMode}
+          showTranslations={showTranslations}
+          onInspectChunk={({
+            dialogueId,
+            turnId,
+            chunk,
+            turnHanzi,
+            turnTranslationEs,
+            turnAudioKey,
+            voiceId,
+            originEl,
+          }) => {
+            setInspected({
+              dialogueId,
+              turnId,
+              chunk: {
+                ...chunk,
+                syllables: [...chunk.syllables],
+              },
+              turnHanzi,
+              turnTranslationEs,
+              turnAudioKey,
+              voiceId,
+            });
+            void audioPlayer.play({
+              text: chunk.text,
+              speakerId: voiceId,
+              syllables: chunk.syllables,
+              rate: playbackRate,
+            });
+            if (inspectorDialogRef.current) {
+              openModal(inspectorDialogRef.current, { originEl, variant: "liquid-goo" });
+            }
+          }}
+        />
+      )}
+
+      {sectionTab === "patterns" && (
+        <GrammarPatternsView
+          patternMastery={patternMastery}
+          playbackRate={playbackRate}
+          onRecordPatternAttempt={onRecordPatternAttempt}
+        />
+      )}
+
+      {sectionTab === "dialogues" && (
+        <>
       {/* Selector de los 5 microdiálogos */}
       <div className="simple-container gap-8 flex-wrap" role="tablist" aria-label="Elegir microdiálogo">
         {MODULE1_DIALOGUES.map((d) => (
@@ -331,12 +447,13 @@ export function DialoguesView({
                             : 0;
 
                     const isExtracted = extractedIdSet.has(`chunk:${dialogue.id}:${chunk.text}`);
+                    const familiarity = getItemFamiliarity(chunk.lexemeId, cards);
 
                     return (
                       <button
                         key={`${turn.id}-${cIdx}`}
                         type="button"
-                        className={`c-dialogue-chunk ${isExtracted ? "c-dialogue-chunk--extracted" : ""}`}
+                        className={`c-dialogue-chunk c-fam-${familiarity} ${isExtracted ? "c-dialogue-chunk--extracted" : ""}`}
                         onClick={(e) => openInspector(turn, chunk, e.currentTarget)}
                         aria-label={`Inspeccionar ${chunk.text}: ${chunk.glossEs}`}
                       >
@@ -372,6 +489,8 @@ export function DialoguesView({
           })}
         </div>
       </article>
+        </>
+      )}
 
       {/* Modal nativo <dialog> de Inspección de Chunk con animación liquid-goo de devand-ui */}
       <dialog
@@ -404,6 +523,9 @@ export function DialoguesView({
                   ))}
                 </span>
                 <strong className="body-large">{inspected.chunk.glossEs}</strong>
+                <span className="c-role-pill c-role-pill--semantic">
+                  Familiaridad SRS: {getFamiliarityLabelEs(inspectedFamiliarity)}
+                </span>
                 {hasActiveSandhi(inspectedResolved) && (
                   <span className="c-sandhi-tag">
                     Sandhi: {inspectedResolved.map((s) => s.lexicalPinyin).join(" ")} →{" "}

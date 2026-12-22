@@ -13,18 +13,21 @@ Aplicación web minimalista, **offline-first** y diseñada desde cero para **his
    - Entrenamiento adaptativo sobre los **20 pares tonales (`4 × 5`)**, **Simulador interactivo de *Tone Sandhi*** (`不`, `一`, cadenas `T3+T3` con agrupación prosódica) y **mini-drill de pares mínimos para hispanohablantes** (aspiración VOT `b/p`, `d/t`; retroflejas vs. palatales `ch/q`, `sh/x`; vocal `u` vs. `ü`).
    - Rotación de 4 perfiles de hablantes (2 mujeres + 2 hombres), modo **"Solo contorno $F_0$ puro"**, visualización de curva Chao `1–5` en `<canvas>`, modo *shadowing*, mapa de calor `4 × 5`, guía fonológica y **rastreador de pitch por micrófono 100% local (*opt-in*)** con `AudioWorklet` + `pitchy`.
 3. **Descomposición de Caracteres (*Chunking* VWFA):**
-   - **18 componentes productivos base** → **41 palabras y caracteres derivados** (intersección HSK 3.0 Nivel 1 ∩ frecuencia oral) con filtros por familia semántica, nivel de *fading* y sandhi.
+   - **18 componentes productivos base** → **41 palabras y caracteres derivados** (intersección HSK 3.0 Nivel 1 ∩ frecuencia oral) con filtros por familia semántica, nivel de *fading*, sandhi y clasificación estructural (*Pictograma / Ideograma / Asociativo / Fono-semántico*).
+   - **Invarianza tipográfica VWFA (`Sans / Serif / Caligrafía`):** alterna en un clic la tipografía de componentes, palabras y confusables para entrenar reconocimiento fuera de una sola fuente digital.
    - **Entrenador de Confusables Visuales (VWFA):** discriminación rápida sin pinyin en 6 tríos frecuentes (`人/大/天`, `口/日/月`, `马/妈/吗`, `他/她/也`, `门/问/们`, `木/米/水`) con enlace directo al trazado.
-   - **Micro-trazado guiado opcional** con `hanzi-writer` funcionando **100% offline** (142 JSONs locales en `public/hanzi-data/`).
+   - **Micro-trazado guiado opcional** con `hanzi-writer` funcionando **100% offline** (JSONs locales en `public/hanzi-data/`).
    - ***Progressive Fading* automático del pinyin** por ítem (`Nivel 0 Completo → Nivel 1 Solo pista tonal → Nivel 2 Hanzi puro`).
 4. **SRS Multimodal (`ts-fsrs` FSRS-6):**
-   - Tarjetas activas (`Audio-first`, `Hanzi con fading`, `Oración con hueco / Cloze`, `Contraste de Sandhi`) con **intercalado inteligente**, **deshacer atómico (`Z`)** con restauración transaccional en IndexedDB y guía de atajos de teclado (`?`).
-5. **Input Comprensible Contextual (5 Microdiálogos):**
-   - 5 conversaciones reales de supervivencia construidas con el vocabulario semilla, modo *shadowing* y **extracción directa de *chunks* al SRS** mediante inspector modal.
+   - Tarjetas activas (`Audio-first`, `Hanzi con fading`, `Oración con hueco / Cloze`, `Contraste de Sandhi`) con barra segmentada de sesión, **pista de andamiaje (`P`)**, anatomía y palabras relacionadas en tarjeta, **verificación de tono con micrófono 100% local**, **deshacer atómico (`Z`)** y guía de atajos (`?`).
+5. **Input Comprensible, Lectura Rápida (`i+1`) y Patrones:**
+   - **5 Microdiálogos de supervivencia** con **subrayado sutil de familiaridad FSRS** (`nuevo / frágil / consolidado`), *shadowing* y extracción de *chunks* al SRS.
+   - **Lectura Rápida calibrada (`i+1`):** microhistorias de 1–2 min ordenadas dinámicamente según tu cobertura real en FSRS-6 con lectura sincronizada *Follow along*.
+   - **6 Patrones gramaticales Nivel 0–1:** seguimiento de dominio individual y ensamblaje activo de oraciones por bloques (18 ejercicios con resolución automática de *tone sandhi*).
 6. **Modo Consolidación Nocturna (5 min máx.):**
-   - Interfaz oscura cálida de baja carga cognitiva, **cero ítems nuevos**, solo reactivación tranquila *audio-first* de trazas vistas durante el día antes del sueño SWS.
-7. **Métricas Reales y Portabilidad Local-First:**
-   - Precisión por par tonal, confusión `T2 ↔ T3`, **% de independencia del pinyin**, calibración de retención FSRS-6 vs. objetivo, efectividad nocturna D+1, selector de temas `devand-ui` y **exportar / importar copias JSON validadas con Zod**.
+   - Interfaz oscura cálida de baja carga cognitiva, **cero ítems nuevos**, barra segmentada, atajos de teclado (`Espacio`, `1–3`, `R`) y reactivación tranquila *audio-first* antes del sueño SWS.
+7. **Métricas Reales, Perfil Radar de 6 Ejes y Portabilidad Local-First:**
+   - **Radar SVG de 6 habilidades neurocognitivas** (*Oído Tonal*, *Sandhi*, *Forma VWFA*, *Sin Pinyin*, *Memoria FSRS-6*, *Patrones y Uso*), tira de ritmo semanal `L–D` sin rachas punitivas, precisión por par tonal, confusión `T2 ↔ T3`, **% de independencia del pinyin**, temas `devand-ui` y **exportar / importar copias JSON validadas con Zod** (compatibles v1 y v2).
 
 ---
 
@@ -79,6 +82,7 @@ El repositorio incluye [`wrangler.jsonc`](./wrangler.jsonc) configurado para ser
 - [01 — Investigación Neurocientífica, Fonológica y Lingüística](./docs/01-research.md)
 - [02 — Product Requirements Document (PRD)](./docs/02-PRD.md)
 - [03 — Plan de Implementación y Verificación del MVP](./docs/03-mvp-plan.md)
+- [04 — Benchmark de Producto: Lemma (`trylemma.io`) y Síntesis](./docs/04-trylemma-benchmark.md)
 - **Architecture Decision Records (ADRs):**
   - [ADR-001: Stack tecnológico, estilos (`devand-ui`), build y despliegue](./docs/adr/001-tech-stack.md)
   - [ADR-002: Motor SRS (FSRS-6), *Progressive Fading* e *Interleaving*](./docs/adr/002-srs-engine.md)

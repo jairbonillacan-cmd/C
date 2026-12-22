@@ -8,6 +8,10 @@ import {
 } from "../../data/curriculumIndex";
 import type { ComponentEntry, LexemeEntry } from "../../data/schemas";
 import { getItemFadingLevel } from "../../domain/metrics/learningMetrics";
+import {
+  classifyComponentFormation,
+  classifyLexemeFormation,
+} from "../../domain/orthography/familiarity";
 import { getFadingLabelEs, type FadingLevel } from "../../domain/orthography/pinyinFading";
 import { hasActiveSandhi, resolveToneSandhi } from "../../domain/phonology/toneSandhi";
 import type { SrsCardRecord } from "../../domain/srs/scheduler";
@@ -65,8 +69,17 @@ interface CharactersViewProps {
   playbackRate: 0.8 | 1;
 }
 
+export type HanziFontStyle = "sans" | "serif" | "kaiti";
+
+const HANZI_FONT_OPTIONS: Array<{ id: HanziFontStyle; label: string }> = [
+  { id: "sans", label: "Sans" },
+  { id: "serif", label: "Serif (Libro)" },
+  { id: "kaiti", label: "Caligrafía" },
+];
+
 export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
   const [subTab, setSubTab] = useState<"components" | "lexemes" | "confusables">("components");
+  const [fontStyle, setFontStyle] = useState<HanziFontStyle>("sans");
   const [selectedComponent, setSelectedComponent] = useState<ComponentEntry>(MODULE1_COMPONENTS[0]!);
   const [selectedLexeme, setSelectedLexeme] = useState<LexemeEntry>(MODULE1_LEXEMES[0]!);
   const [clusterFilter, setClusterFilter] = useState<LexemeFilterId>("all");
@@ -116,15 +129,39 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
     [selectedLexeme],
   );
 
+  const fontClass = `c-font-${fontStyle}`;
+  const compFormation = classifyComponentFormation(selectedComponent);
+  const lexFormation = classifyLexemeFormation(selectedLexeme);
+
   return (
-    <section className="simple-container direction-column gap-24">
+    <section className={`simple-container direction-column gap-24 ${fontClass}`}>
       <div className="simple-container justify-between align-center flex-wrap gap-12">
         <div>
           <span className="label-medium primary-text">BLOQUE 2 · CHUNKING ORTOGRÁFICO (VWFA)</span>
           <h1 className="headline-medium">Descomposición de Caracteres y Componentes</h1>
         </div>
 
-        <div className="simple-container gap-8 flex-wrap" role="tablist" aria-label="Vista de caracteres">
+        <div className="simple-container gap-8 flex-wrap align-center">
+          <div className="simple-container gap-4 align-center" role="group" aria-label="Tipografía Hanzi (invarianza visual VWFA)">
+            <span className="label-small on-surface-variant-text">Tipografía:</span>
+            {HANZI_FONT_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className={
+                  fontStyle === opt.id
+                    ? "style-2 rounded primary-container on-primary-container-text"
+                    : "style-6 rounded"
+                }
+                style={{ padding: "4px 10px", fontSize: 12 }}
+                onClick={() => setFontStyle(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="simple-container gap-8 flex-wrap" role="tablist" aria-label="Vista de caracteres">
           <button
             type="button"
             role="tab"
@@ -164,6 +201,7 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
           >
             Confusables VWFA
           </button>
+          </div>
         </div>
       </div>
 
@@ -229,6 +267,9 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
                         : selectedComponent.roleHint === "phonetic"
                           ? "Pista fonética"
                           : "Radical semántico"}
+                    </span>
+                    <span className="c-role-pill c-role-pill--phonetic">
+                      {compFormation.labelEs}
                     </span>
                     <span className="label-small on-surface-variant-text">
                       {selectedComponent.radicalCode} · {selectedComponent.strokeCount} trazos
@@ -375,10 +416,15 @@ export function CharactersView({ cards, playbackRate }: CharactersViewProps) {
           {/* Ficha de anatomía fono-semántica del lexema */}
           <article className="content-box border-hairline padding-24 gap-16">
             <div className="simple-container justify-between align-center flex-wrap gap-8">
-              <span className="c-role-pill c-role-pill--semantic">
-                {getFadingLabelEs(activeFadingLevel)}
-                {previewFadingOverride === "auto" ? " (tu SRS)" : " (vista previa)"}
-              </span>
+              <div className="simple-container gap-6 flex-wrap align-center">
+                <span className="c-role-pill c-role-pill--semantic">
+                  {getFadingLabelEs(activeFadingLevel)}
+                  {previewFadingOverride === "auto" ? " (tu SRS)" : " (vista previa)"}
+                </span>
+                <span className="c-role-pill c-role-pill--phonetic">
+                  {lexFormation.labelEs}
+                </span>
+              </div>
               <div className="simple-container gap-4" role="group" aria-label="Simular nivel de desvanecimiento del pinyin">
                 {(["auto", 0, 1, 2] as const).map((opt) => (
                   <button

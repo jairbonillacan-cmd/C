@@ -2,10 +2,13 @@ import { useRef, useState } from "react";
 import { closeModal, openModal, type ColorScheme, type ThemeId } from "devand-ui";
 import type { UserSettings } from "../../data/schemas";
 import type { LearningMetricsSnapshot } from "../../domain/metrics/learningMetrics";
+import type { SkillRadarAxis } from "../../domain/metrics/skillRadar";
 import { useAccessibleDialogRef } from "../../hooks/useDevandUI";
+import { SkillRadarChart } from "./SkillRadarChart";
 
 interface MetricsViewProps {
   metrics: LearningMetricsSnapshot;
+  skillRadar: readonly SkillRadarAxis[];
   settings: UserSettings;
   onUpdateSettings: (patch: Partial<UserSettings>) => Promise<void>;
   onExportBackup: () => string;
@@ -24,6 +27,7 @@ const CURATED_THEMES: Array<{ id: ThemeId; label: string }> = [
 
 export function MetricsView({
   metrics,
+  skillRadar,
   settings,
   onUpdateSettings,
   onExportBackup,
@@ -140,6 +144,18 @@ export function MetricsView({
           </span>
         </div>
       </div>
+
+      {/* Perfil multidimensional de 6 habilidades (inspirado en Lemma, 100% local) */}
+      <article className="content-box border-hairline padding-24 gap-16">
+        <div>
+          <span className="label-small primary-text">MAPA MULTIDIMENSIONAL DE COMPETENCIA</span>
+          <h2 className="title-large">Perfil de 6 habilidades neurocognitivas</h2>
+          <p className="body-small on-surface-variant-text" style={{ margin: "4px 0 0" }}>
+            Se recalibra automáticamente con cada ensayo tonal, tarjeta FSRS-6, chunk extraído y patrón gramatical.
+          </p>
+        </div>
+        <SkillRadarChart axes={skillRadar} />
+      </article>
 
       {/* Desglose de Independencia del Pinyin y Confusiones Tonales */}
       <div className="c-grid-2">

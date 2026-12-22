@@ -31,6 +31,7 @@ import {
   type LivePitchSnapshot,
   type PitchTrackerState,
 } from "../../services/audio/pitchTracker";
+import { SegmentedProgressBar } from "../layout/SegmentedProgressBar";
 import { SandhiSimulator } from "./SandhiSimulator";
 import { SpanishMinimalPairsDrill } from "./SpanishMinimalPairsDrill";
 import { ToneContourCanvas } from "./ToneContourCanvas";
@@ -304,6 +305,16 @@ export function ToneLabView({
 
       {activeSubTab === "drill" && (
         <div className="c-study-stage simple-container direction-column gap-16">
+          <SegmentedProgressBar
+            completed={
+              trials.filter(
+                (t) =>
+                  new Date(t.createdAt).toDateString() === new Date().toDateString(),
+              ).length
+            }
+            total={15}
+            labelEs="Progreso de los 15 ensayos HVPT recomendados hoy"
+          />
           {/* Selector de progresión adaptativa y velocidad */}
           <div className="simple-container justify-between align-center flex-wrap gap-8">
             <div className="simple-container gap-8 flex-wrap" aria-label="Modo de dificultad HVPT">

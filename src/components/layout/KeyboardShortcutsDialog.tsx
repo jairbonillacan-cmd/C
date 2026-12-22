@@ -22,6 +22,7 @@ const SHORTCUT_GROUPS: Array<{
   {
     title: "SRS Multimodal (FSRS-6)",
     items: [
+      { keys: "P", desc: "Mostrar pista suave de componentes/tonos antes de revelar" },
       { keys: "Espacio / Enter", desc: "Revelar respuesta de la tarjeta" },
       { keys: "R", desc: "Reproducir audio o frase contextual" },
       { keys: "1 – 4", desc: "Calificar recuperación (1 Otra vez · 2 Difícil · 3 Bien · 4 Fácil)" },

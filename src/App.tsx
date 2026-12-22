@@ -127,7 +127,7 @@ export function App() {
   );
 
   return (
-    <div className="c-app-shell">
+    <div className="c-app-shell" data-study-mode={showOnboarding ? "today" : route}>
       <a href="#main-content" className="c-skip-link visually-hidden">
         Saltar al contenido principal
       </a>
@@ -263,6 +263,7 @@ export function App() {
             <TodayDashboard
               metrics={store.metrics}
               todayProgress={store.todayProgress}
+              weeklyActivity={store.weeklyActivity}
               dailyQueueCount={store.dailyQueue.length}
               nightQueueCount={store.nightQueue.length}
               extractedChunksCount={store.state.extractedChunks.length}
@@ -299,8 +300,10 @@ export function App() {
             <DialoguesView
               cards={store.state.cards}
               extractedChunks={store.state.extractedChunks}
+              patternMastery={store.patternMastery}
               playbackRate={userSettings.playbackRate}
               onChangeRate={(rate) => void store.updateSettings({ playbackRate: rate })}
+              onRecordPatternAttempt={store.recordPatternAttempt}
               onExtractChunk={store.extractChunkToSrs}
               onNotify={notify}
             />
@@ -317,6 +320,7 @@ export function App() {
           ) : (
             <MetricsView
               metrics={store.metrics}
+              skillRadar={store.skillRadar}
               settings={userSettings}
               onUpdateSettings={store.updateSettings}
               onExportBackup={store.exportBackupJson}

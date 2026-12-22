@@ -1,6 +1,10 @@
 import Dexie, { type EntityTable } from "dexie";
 import { buildInitialSeedCards } from "../../data/curriculumIndex";
-import type { ExtractedChunkRecord, UserSettings } from "../../data/schemas";
+import type {
+  ExtractedChunkRecord,
+  PatternAttemptRecord,
+  UserSettings,
+} from "../../data/schemas";
 import type { ToneTrialRecord } from "../../domain/phonology/tonePairs";
 import type { SrsCardRecord, SrsReviewLogRecord } from "../../domain/srs/scheduler";
 import type { FullLearningState, LearningRepository } from "./repository";
@@ -10,6 +14,7 @@ class MandarinDatabase extends Dexie {
   reviewLogs!: EntityTable<SrsReviewLogRecord, "id">;
   toneTrials!: EntityTable<ToneTrialRecord, "id">;
   extractedChunks!: EntityTable<ExtractedChunkRecord, "id">;
+  patternAttempts!: EntityTable<PatternAttemptRecord, "id">;
   userSettings!: EntityTable<UserSettings, "key">;
 
   constructor(name = "C_MandarinDB") {
@@ -20,6 +25,9 @@ class MandarinDatabase extends Dexie {
       toneTrials: "++id, clientEventId, pairKey, expectedPair, chosenPair, createdAt, [pairKey+createdAt]",
       extractedChunks: "id, dialogueId, turnId, createdAt",
       userSettings: "key",
+    });
+    this.version(2).stores({
+      patternAttempts: "++id, clientEventId, patternId, createdAt",
     });
   }
 }
@@ -97,16 +105,25 @@ export class DexieLearningRepository implements LearningRepository {
   }
 
   async getAllState(): Promise<FullLearningState> {
-    const [cards, reviewLogs, toneTrials, extractedChunks, existingSettings] = await Promise.all([
-      this.db.cards.toArray(),
-      this.db.reviewLogs.orderBy("reviewedAt").toArray(),
-      this.db.toneTrials.orderBy("createdAt").toArray(),
-      this.db.extractedChunks.orderBy("createdAt").toArray(),
-      this.db.userSettings.get("profile"),
-    ]);
+    const [cards, reviewLogs, toneTrials, extractedChunks, patternAttempts, existingSettings] =
+      await Promise.all([
+        this.db.cards.toArray(),
+        this.db.reviewLogs.orderBy("reviewedAt").toArray(),
+        this.db.toneTrials.orderBy("createdAt").toArray(),
+        this.db.extractedChunks.orderBy("createdAt").toArray(),
+        this.db.patternAttempts.orderBy("createdAt").toArray(),
+        this.db.userSettings.get("profile"),
+      ]);
 
     const userSettings = existingSettings ?? createDefaultUserSettings();
-    return { cards, reviewLogs, toneTrials, extractedChunks, userSettings };
+    return {
+      cards,
+      reviewLogs,
+      toneTrials,
+      extractedChunks,
+      patternAttempts,
+      userSettings,
+    };
   }
 
   async saveCardAndLog(card: SrsCardRecord, log: SrsReviewLogRecord): Promise<void> {
@@ -132,6 +149,11 @@ export class DexieLearningRepository implements LearningRepository {
 
   async addToneTrial(trial: ToneTrialRecord): Promise<void> {
     await this.db.toneTrials.add(trial);
+    this.notifyTabs();
+  }
+
+  async addPatternAttempt(attempt: PatternAttemptRecord): Promise<void> {
+    await this.db.patternAttempts.add(attempt);
     this.notifyTabs();
   }
 
@@ -169,6 +191,7 @@ export class DexieLearningRepository implements LearningRepository {
         this.db.reviewLogs,
         this.db.toneTrials,
         this.db.extractedChunks,
+        this.db.patternAttempts,
         this.db.userSettings,
       ],
       async () => {
@@ -177,6 +200,7 @@ export class DexieLearningRepository implements LearningRepository {
           this.db.reviewLogs.clear(),
           this.db.toneTrials.clear(),
           this.db.extractedChunks.clear(),
+          this.db.patternAttempts.clear(),
           this.db.userSettings.clear(),
         ]);
         await Promise.all([
@@ -184,6 +208,9 @@ export class DexieLearningRepository implements LearningRepository {
           this.db.reviewLogs.bulkAdd(state.reviewLogs.map(({ id: _id, ...rest }) => rest)),
           this.db.toneTrials.bulkAdd(state.toneTrials.map(({ id: _id, ...rest }) => rest)),
           this.db.extractedChunks.bulkPut(state.extractedChunks),
+          this.db.patternAttempts.bulkAdd(
+            (state.patternAttempts ?? []).map(({ id: _id, ...rest }) => rest),
+          ),
           this.db.userSettings.put(state.userSettings),
         ]);
       },
@@ -200,6 +227,7 @@ export class DexieLearningRepository implements LearningRepository {
       reviewLogs: [],
       toneTrials: [],
       extractedChunks: [],
+      patternAttempts: [],
       userSettings: freshSettings,
     };
     await this.replaceAllData(freshState);

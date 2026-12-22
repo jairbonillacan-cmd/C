@@ -33,17 +33,20 @@ describe("App End-to-End UI Flow (jsdom integration)", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Guía Hispanohablantes/i }));
     expect(await screen.findByRole("heading", { name: /Contraste de Pares Mínimos/i })).toBeInTheDocument();
 
-    // 4. Characters & Components + Confusables VWFA
+    // 4. Characters & Components + Font invariance + Confusables VWFA
     fireEvent.click(screen.getByRole("button", { name: /^Caracteres$/i }));
     expect(
       await screen.findByRole("heading", { name: /Descomposición de Caracteres/i }),
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Caligrafía/i }));
     fireEvent.click(screen.getByRole("tab", { name: /Confusables VWFA/i }));
     expect(await screen.findByRole("heading", { name: /Confusables visuales frecuentes/i })).toBeInTheDocument();
 
-    // 5. SRS Multimodal (reveal + rate + Undo + re-rate)
+    // 5. SRS Multimodal (scaffolding hint + reveal + anatomy + rate + Undo + re-rate)
     fireEvent.click(screen.getByRole("button", { name: /^SRS/i }));
     expect(await screen.findByRole("heading", { name: /Recuperación activa intercalada/i })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: /Pista suave/i }));
+    expect(screen.getByText(/Pista de andamiaje/i)).toBeInTheDocument();
     const revealBtn = await screen.findByRole("button", { name: /Revelar respuesta/i });
     fireEvent.click(revealBtn);
     const goodBtn = await screen.findByRole("button", { name: /Bien \(3\)/i });
@@ -56,9 +59,13 @@ describe("App End-to-End UI Flow (jsdom integration)", () => {
     fireEvent.click(revealAgain);
     fireEvent.click(await screen.findByRole("button", { name: /Bien \(3\)/i }));
 
-    // 6. Microdialogues + Chunk extraction
+    // 6. Microdialogues + Calibrated Quick Practice + Grammar Patterns
     fireEvent.click(screen.getByRole("button", { name: /^Diálogos$/i }));
     expect(await screen.findByRole("heading", { name: /Microdiálogos de supervivencia/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /Lectura Rápida/i }));
+    expect(await screen.findByRole("button", { name: /Seguir con audio/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /Patrones/i }));
+    expect(await screen.findByRole("heading", { name: /6 Patrones núcleo/i })).toBeInTheDocument();
 
     // 7. Night Consolidation Mode (now has 1 reviewed card from today!)
     fireEvent.click(screen.getByRole("button", { name: /^Noche/i }));
@@ -67,11 +74,12 @@ describe("App End-to-End UI Flow (jsdom integration)", () => {
       expect(screen.getByText(/Solo reactivación tranquila de hoy/i)).toBeInTheDocument();
     });
 
-    // 8. Real Learning Metrics + Keyboard Shortcuts button
+    // 8. Real Learning Metrics + 6-Axis Skill Radar + Keyboard Shortcuts button
     fireEvent.click(screen.getByRole("button", { name: /^Métricas$/i }));
     expect(
       await screen.findByRole("heading", { name: /Métricas de Aprendizaje y Configuración/i }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Perfil de 6 habilidades neurocognitivas/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Ver atajos de teclado/i })).toBeInTheDocument();
   });
 });

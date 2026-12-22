@@ -18,6 +18,16 @@ import {
   computeLearningMetrics,
   computeTodaySessionProgress,
 } from "../../src/domain/metrics/learningMetrics";
+import {
+  computePatternMastery,
+  computeSkillRadar,
+  computeWeeklyActivityStrip,
+} from "../../src/domain/metrics/skillRadar";
+import { getItemFamiliarity } from "../../src/domain/orthography/familiarity";
+import {
+  QUICK_READINGS,
+  rankQuickReadingsForLearner,
+} from "../../src/data/module1-patterns";
 
 describe("Progressive Pinyin Fading", () => {
   it("progresses from Level 0 -> Level 1 -> Level 2 and demotes gently on lapse", () => {
@@ -316,5 +326,101 @@ describe("FSRS-6 Scheduler, Interleaver & Night Consolidation Mode", () => {
     });
     expect(afterTones.toneCompleted).toBe(true);
     expect(afterTones.recommendedRoute).toBe("srs");
+  });
+
+  it("classifies FSRS familiarity, ranks Quick Readings for i+1, and computes 6-axis Skill Radar & weekly strip", () => {
+    const now = new Date("2026-12-22T15:00:00");
+    const solidCard: SrsCardRecord = {
+      ...createNewSrsCard({
+        id: "card:lex-cha:hanzi_fading",
+        itemId: "lex-cha",
+        itemType: "lexeme",
+        modality: "hanzi_fading",
+        clusterTag: "food",
+        now,
+      }),
+      state: 2,
+      reps: 5,
+      stability: 8,
+      fadingLevel: 2,
+    };
+    const shakyCard: SrsCardRecord = {
+      ...createNewSrsCard({
+        id: "card:lex-he:hanzi_fading",
+        itemId: "lex-he",
+        itemType: "lexeme",
+        modality: "hanzi_fading",
+        clusterTag: "food",
+        now,
+      }),
+      state: 3,
+      reps: 2,
+      lapses: 1,
+      stability: 0.6,
+      lastRating: 1,
+    };
+
+    expect(getItemFamiliarity("lex-cha", [solidCard, shakyCard])).toBe("solid");
+    expect(getItemFamiliarity("lex-he", [solidCard, shakyCard])).toBe("shaky");
+    expect(getItemFamiliarity("lex-unseen", [solidCard, shakyCard])).toBe("unseen");
+
+    const ranked = rankQuickReadingsForLearner(QUICK_READINGS, [solidCard, shakyCard]);
+    expect(ranked).toHaveLength(QUICK_READINGS.length);
+    expect(ranked.some((r) => r.familiarTokens >= 1)).toBe(true);
+
+    const patternAttempts = [
+      {
+        clientEventId: "p1",
+        patternId: "pat-shi",
+        exerciseId: "pat-shi-1",
+        correct: true,
+        createdAt: now.toISOString(),
+      },
+      {
+        clientEventId: "p2",
+        patternId: "pat-shi",
+        exerciseId: "pat-shi-2",
+        correct: true,
+        createdAt: now.toISOString(),
+      },
+      {
+        clientEventId: "p3",
+        patternId: "pat-shi",
+        exerciseId: "pat-shi-3",
+        correct: true,
+        createdAt: now.toISOString(),
+      },
+    ];
+
+    const patMastery = computePatternMastery(patternAttempts);
+    expect(patMastery["pat-shi"]?.masteryPercent).toBe(100);
+    expect(patMastery["pat-hen"]?.masteryPercent).toBe(0);
+
+    const metrics = computeLearningMetrics({
+      cards: [solidCard, shakyCard],
+      reviewLogs: [],
+      toneTrials: [],
+      now,
+    });
+    const radar = computeSkillRadar({
+      metrics,
+      cards: [solidCard, shakyCard],
+      toneTrials: [],
+      extractedChunks: [],
+      patternAttempts,
+    });
+    expect(radar).toHaveLength(6);
+    expect(radar.every((a) => a.score >= 0 && a.score <= 100)).toBe(true);
+    expect(radar.find((a) => a.id === "patterns")?.score).toBeGreaterThan(0);
+
+    const week = computeWeeklyActivityStrip({
+      reviewLogs: [],
+      toneTrials: [],
+      patternAttempts,
+      now,
+    });
+    expect(week).toHaveLength(7);
+    expect(week.filter((d) => d.isToday)).toHaveLength(1);
+    expect(week.find((d) => d.isToday)?.active).toBe(true);
   });
 });
